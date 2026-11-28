@@ -8,11 +8,12 @@ Offline-first aplikacja na Androida oraz samohostowany serwer synchronizacji wed
 - `server/` — samohostowany serwer (Go)
 - `API.md` — kontrakt REST / WebSocket / FCM
 
-## Wersjonowanie aplikacji Android
+## Wersjonowanie projektu
 
-- Startujemy od `0.0.1` (`versionCode = 1`).
+- Startujemy od `0.0.1` (`versionCode = 1` w Androidzie, `Version = 0.0.1` w serwerze).
 - Co 3–4 zmiany w aplikacji podbijamy wersję o `0.0.1` (np. `0.0.1` → `0.0.2`).
 - Każde wydanie posiada tag `vX.Y.Z` oraz załączony plik APK w sekcji **Releases** na `git.ez`.
+- Gotowe statyczne binarki serwera dla Linux (`amd64`, `arm64`, `armv7` — w tym Raspberry Pi Zero 2) znajdują się bezpośrednio w `server/` oraz w domyślnym `server/Dockerfile` (`alpine:latest`).
 
 ## Kompilacja lokalna i testy Androida
 
