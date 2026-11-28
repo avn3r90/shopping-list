@@ -29,6 +29,8 @@ import pl.shoplist.data.sync.WebSocketSyncManager
 import pl.shoplist.data.sync.WsConnectionState
 import pl.shoplist.domain.model.ShoppingItem
 import pl.shoplist.domain.model.ShoppingListSummary
+import pl.shoplist.notifications.FcmTokenManager
+import pl.shoplist.notifications.NotificationHelper
 
 data class ShoppingListsUiState(
     val lists: List<ShoppingListSummary> = emptyList(),
@@ -60,7 +62,9 @@ class ShoppingListsViewModel(
     private val authRepository: AuthRepository,
     private val syncEngine: SyncEngine,
     private val syncScheduler: SyncScheduler,
-    private val webSocketSyncManager: WebSocketSyncManager
+    private val webSocketSyncManager: WebSocketSyncManager,
+    private val fcmTokenManager: FcmTokenManager,
+    private val notificationHelper: NotificationHelper
 ) : ViewModel() {
 
     private val selectedListIdFlow = MutableStateFlow(sessionPreferences.state.value.activeListId)
@@ -142,10 +146,27 @@ class ShoppingListsViewModel(
     fun switchToLocalOnlyMode() {
         viewModelScope.launch {
             webSocketSyncManager.disconnect()
+            fcmTokenManager.unregisterFromServer()
             sessionPreferences.clearAuthAndSelectMode(AppMode.LOCAL_ONLY)
             repository.ensureLocalStarterList()
             syncEngine.refreshStatusForMode()
             _events.emit(ShoppingUiEvent.Message("Przełączono na tryb lokalny (bez serwera)"))
+        }
+    }
+
+    fun isFirebaseConfigured(): Boolean = fcmTokenManager.isFirebaseConfigured()
+
+    fun hasNotificationPermission(): Boolean = notificationHelper.hasNotificationPermission()
+
+    fun sendTestNotification() {
+        viewModelScope.launch {
+            val sent = notificationHelper.sendTestNotification()
+            val msg = if (sent) {
+                "Wysłano testowe powiadomienie"
+            } else {
+                "Nadaj najpierw uprawnienie do powiadomień"
+            }
+            _events.emit(ShoppingUiEvent.Message(msg))
         }
     }
 
@@ -269,7 +290,9 @@ class ShoppingListsViewModel(
         private val authRepository: AuthRepository,
         private val syncEngine: SyncEngine,
         private val syncScheduler: SyncScheduler,
-        private val webSocketSyncManager: WebSocketSyncManager
+        private val webSocketSyncManager: WebSocketSyncManager,
+        private val fcmTokenManager: FcmTokenManager,
+        private val notificationHelper: NotificationHelper
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -279,7 +302,9 @@ class ShoppingListsViewModel(
                 authRepository = authRepository,
                 syncEngine = syncEngine,
                 syncScheduler = syncScheduler,
-                webSocketSyncManager = webSocketSyncManager
+                webSocketSyncManager = webSocketSyncManager,
+                fcmTokenManager = fcmTokenManager,
+                notificationHelper = notificationHelper
             ) as T
         }
     }

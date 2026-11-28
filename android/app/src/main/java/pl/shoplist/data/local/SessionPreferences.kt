@@ -22,7 +22,9 @@ data class SessionConfig(
     val displayName: String = "Ja",
     val role: String = "member",
     val activeListId: String? = null,
-    val tokenRevoked: Boolean = false
+    val tokenRevoked: Boolean = false,
+    val lastFcmToken: String? = null,
+    val fcmTokenSynced: Boolean = false
 ) {
     val isAuthenticated: Boolean
         get() = appMode == AppMode.SERVER && !deviceToken.isNullOrBlank() && !tokenRevoked
@@ -62,8 +64,18 @@ class SessionPreferences(context: Context) {
             displayName = prefs.getString(KEY_DISPLAY_NAME, "Ja") ?: "Ja",
             role = prefs.getString(KEY_ROLE, "member") ?: "member",
             activeListId = prefs.getString(KEY_ACTIVE_LIST_ID, null),
-            tokenRevoked = prefs.getBoolean(KEY_TOKEN_REVOKED, false)
+            tokenRevoked = prefs.getBoolean(KEY_TOKEN_REVOKED, false),
+            lastFcmToken = prefs.getString(KEY_LAST_FCM_TOKEN, null),
+            fcmTokenSynced = prefs.getBoolean(KEY_FCM_TOKEN_SYNCED, false)
         )
+    }
+
+    fun saveFcmTokenState(token: String?, synced: Boolean) {
+        prefs.edit()
+            .putString(KEY_LAST_FCM_TOKEN, token)
+            .putBoolean(KEY_FCM_TOKEN_SYNCED, synced)
+            .apply()
+        _state.value = _state.value.copy(lastFcmToken = token, fcmTokenSynced = synced)
     }
 
     fun setAppTheme(theme: AppTheme) {
@@ -149,6 +161,8 @@ class SessionPreferences(context: Context) {
         private const val KEY_ROLE = "role"
         private const val KEY_ACTIVE_LIST_ID = "active_list_id"
         private const val KEY_TOKEN_REVOKED = "token_revoked"
+        private const val KEY_LAST_FCM_TOKEN = "last_fcm_token"
+        private const val KEY_FCM_TOKEN_SYNCED = "fcm_token_synced"
 
         fun normalizeServerUrl(raw: String): String {
             val trimmed = raw.trim().trimEnd('/')

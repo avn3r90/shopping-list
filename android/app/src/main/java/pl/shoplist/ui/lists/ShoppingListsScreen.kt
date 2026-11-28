@@ -19,8 +19,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -96,7 +98,8 @@ import pl.shoplist.ui.theme.warningAccentColor
 @Composable
 fun ShoppingListsScreen(
     viewModel: ShoppingListsViewModel,
-    onOpenServerAuth: () -> Unit
+    onOpenServerAuth: () -> Unit,
+    onRequestNotificationPermission: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -386,8 +389,15 @@ fun ShoppingListsScreen(
     if (showSettingsDialog) {
         ModeAndSettingsDialog(
             state = state,
+            hasNotificationPermission = viewModel.hasNotificationPermission(),
+            isFirebaseConfigured = viewModel.isFirebaseConfigured(),
             onDismiss = { showSettingsDialog = false },
             onSelectTheme = viewModel::setAppTheme,
+            onRequestNotificationPermission = onRequestNotificationPermission,
+            onTestNotification = {
+                showSettingsDialog = false
+                viewModel.sendTestNotification()
+            },
             onSyncNow = {
                 showSettingsDialog = false
                 viewModel.syncNow()
@@ -930,8 +940,12 @@ private fun EditItemDialog(
 @Composable
 private fun ModeAndSettingsDialog(
     state: ShoppingListsUiState,
+    hasNotificationPermission: Boolean,
+    isFirebaseConfigured: Boolean,
     onDismiss: () -> Unit,
     onSelectTheme: (AppTheme) -> Unit,
+    onRequestNotificationPermission: () -> Unit,
+    onTestNotification: () -> Unit,
     onSyncNow: () -> Unit,
     onCreateInvite: () -> Unit,
     onConnectServer: () -> Unit,
@@ -941,7 +955,10 @@ private fun ModeAndSettingsDialog(
         onDismissRequest = onDismiss,
         title = { Text("Ustawienia i wygląd") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text(
                     text = "Motyw kolorystyczny",
                     style = MaterialTheme.typography.titleSmall
@@ -954,6 +971,37 @@ private fun ModeAndSettingsDialog(
                             label = { Text(theme.label) }
                         )
                     }
+                }
+                HorizontalDivider()
+                Text(
+                    text = "Powiadomienia i FCM",
+                    style = MaterialTheme.typography.titleSmall
+                )
+                val permLabel = if (hasNotificationPermission) "zgoda nadana" else "brak zgody"
+                val fcmLabel = when {
+                    state.session.appMode != AppMode.SERVER -> "aktywne w trybie serwera"
+                    !isFirebaseConfigured -> "brak google-services.json (działa WebSocket)"
+                    state.session.fcmTokenSynced -> "token FCM zarejestrowany"
+                    else -> "oczekuje na rejestrację tokenu"
+                }
+                Text(
+                    text = "Uprawnienia: $permLabel\nPush FCM: $fcmLabel",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (!hasNotificationPermission) {
+                    OutlinedButton(
+                        onClick = onRequestNotificationPermission,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Włącz uprawnienia powiadomień")
+                    }
+                }
+                OutlinedButton(
+                    onClick = onTestNotification,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Wyślij testowe powiadomienie")
                 }
                 HorizontalDivider()
                 if (state.session.appMode == AppMode.LOCAL_ONLY) {

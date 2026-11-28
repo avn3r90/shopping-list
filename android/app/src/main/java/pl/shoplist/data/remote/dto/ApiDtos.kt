@@ -176,3 +176,17 @@ data class WsSyncAvailableMessage(
     @SerializedName("server_time")
     val serverTime: String? = null
 )
+
+data class PutFcmTokenRequest(
+    @SerializedName("fcm_token")
+    val fcmToken: String
+)
+
+data class PutFcmTokenResponse(
+    @SerializedName("device_id")
+    val deviceId: String,
+    @SerializedName("fcm_registered")
+    val fcmRegistered: Boolean,
+    @SerializedName("updated_at")
+    val updatedAt: String
+)

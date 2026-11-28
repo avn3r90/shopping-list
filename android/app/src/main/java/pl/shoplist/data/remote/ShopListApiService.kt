@@ -6,13 +6,17 @@ import pl.shoplist.data.remote.dto.CreateInviteRequest
 import pl.shoplist.data.remote.dto.CreateInviteResponse
 import pl.shoplist.data.remote.dto.HealthResponse
 import pl.shoplist.data.remote.dto.MeResponse
+import pl.shoplist.data.remote.dto.PutFcmTokenRequest
+import pl.shoplist.data.remote.dto.PutFcmTokenResponse
 import pl.shoplist.data.remote.dto.RedeemInviteRequest
 import pl.shoplist.data.remote.dto.RedeemInviteResponse
 import pl.shoplist.data.remote.dto.SyncResponse
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Query
 
 interface ShopListApiService {
@@ -36,4 +40,10 @@ interface ShopListApiService {
 
     @POST("api/v1/changes")
     suspend fun postChanges(@Body body: ChangesRequest): Response<ChangesResponse>
+
+    @PUT("api/v1/devices/current/fcm-token")
+    suspend fun putFcmToken(@Body body: PutFcmTokenRequest): Response<PutFcmTokenResponse>
+
+    @DELETE("api/v1/devices/current/fcm-token")
+    suspend fun deleteFcmToken(): Response<Unit>
 }

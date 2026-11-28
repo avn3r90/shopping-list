@@ -10,7 +10,8 @@ import pl.shoplist.data.remote.dto.RedeemInviteResponse
 
 class AuthRepository(
     private val apiClientFactory: ApiClientFactory,
-    private val sessionPreferences: SessionPreferences
+    private val sessionPreferences: SessionPreferences,
+    private val fcmTokenProvider: suspend () -> String? = { null }
 ) {
     suspend fun checkHealth(serverUrl: String): HealthResponse {
         val service = apiClientFactory.serviceFor(serverUrl)
@@ -27,6 +28,7 @@ class AuthRepository(
         require(token.isNotBlank()) { "Podaj token zaproszenia" }
         val cleanDeviceName = deviceName.trim().take(64).ifEmpty { "Android" }
         val cleanDisplayName = displayName.trim().take(40)
+        val fcmToken = runCatching { fcmTokenProvider() }.getOrNull()
 
         val service = apiClientFactory.serviceFor(serverUrl)
         val response = apiClientFactory.unwrap(
@@ -35,7 +37,8 @@ class AuthRepository(
                     inviteToken = token,
                     displayName = cleanDisplayName,
                     deviceName = cleanDeviceName,
-                    platform = "android"
+                    platform = "android",
+                    fcmToken = fcmToken
                 )
             )
         )
@@ -48,6 +51,9 @@ class AuthRepository(
             displayName = response.user.displayName,
             role = response.user.role
         )
+        if (!fcmToken.isNullOrBlank()) {
+            sessionPreferences.saveFcmTokenState(fcmToken, synced = true)
+        }
         return response
     }
 

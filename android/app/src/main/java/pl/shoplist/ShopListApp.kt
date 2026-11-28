@@ -23,12 +23,26 @@ import pl.shoplist.data.repository.ShoppingRepository
 import pl.shoplist.data.sync.SyncEngine
 import pl.shoplist.data.sync.SyncScheduler
 import pl.shoplist.data.sync.WebSocketSyncManager
+import pl.shoplist.notifications.FcmTokenManager
+import pl.shoplist.notifications.NotificationHelper
 
 class AppContainer(application: Application) {
     val database: AppDatabase by lazy { AppDatabase.create(application) }
     val sessionPreferences: SessionPreferences by lazy { SessionPreferences(application) }
     val apiClientFactory: ApiClientFactory by lazy { ApiClientFactory(sessionPreferences) }
-    val authRepository: AuthRepository by lazy { AuthRepository(apiClientFactory, sessionPreferences) }
+    val notificationHelper: NotificationHelper by lazy {
+        NotificationHelper(application, database.memberDao())
+    }
+    val fcmTokenManager: FcmTokenManager by lazy {
+        FcmTokenManager(application, sessionPreferences, apiClientFactory)
+    }
+    val authRepository: AuthRepository by lazy {
+        AuthRepository(
+            apiClientFactory = apiClientFactory,
+            sessionPreferences = sessionPreferences,
+            fcmTokenProvider = { fcmTokenManager.getCurrentTokenOrNull() }
+        )
+    }
     val syncEngine: SyncEngine by lazy { SyncEngine(database, sessionPreferences, apiClientFactory) }
     val syncScheduler: SyncScheduler by lazy { SyncScheduler(application, sessionPreferences, syncEngine) }
     val webSocketSyncManager: WebSocketSyncManager by lazy {
@@ -57,6 +71,7 @@ class ShopListApp : Application() {
         super.onCreate()
         CrashHandler.install(this)
         container = AppContainer(this)
+        runCatching { container.notificationHelper.ensureChannel() }
 
         runCatching {
             ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
@@ -64,6 +79,7 @@ class ShopListApp : Application() {
                     if (container.sessionPreferences.state.value.appMode == AppMode.SERVER) {
                         container.webSocketSyncManager.onForeground()
                         container.syncScheduler.triggerImmediateSync()
+                        container.fcmTokenManager.syncTokenIfNeeded()
                     }
                 }
 
@@ -93,6 +109,7 @@ class ShopListApp : Application() {
                     if (container.sessionPreferences.state.value.appMode == AppMode.SERVER) {
                         container.syncScheduler.triggerImmediateSync()
                         container.webSocketSyncManager.onSessionChanged()
+                        container.fcmTokenManager.syncTokenIfNeeded()
                     }
                 }
             })
