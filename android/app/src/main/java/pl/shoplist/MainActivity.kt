@@ -30,7 +30,6 @@ import pl.shoplist.ui.recipes.RecipeSearchScreen
 import pl.shoplist.ui.recipes.RecipesViewModel
 import pl.shoplist.ui.settings.SettingsScreen
 import pl.shoplist.ui.theme.ShopListTheme
-
 class MainActivity : ComponentActivity() {
 
     private var pendingInviteToken by mutableStateOf<String?>(null)
@@ -92,6 +91,7 @@ class MainActivity : ComponentActivity() {
                 )
 
                 val listsState by listsViewModel.uiState.collectAsState()
+                var bulkImportBanner by androidx.compose.runtime.remember { mutableStateOf<String?>(null) }
                 val recipesViewModel: RecipesViewModel = viewModel(
                     factory = RecipesViewModel.Factory(
                         recipeRepository = container.recipeRepository,
@@ -179,11 +179,8 @@ class MainActivity : ComponentActivity() {
                                 showRecipeDetailScreen = false
                                 showRecipeSearchScreen = false
                                 recipesViewModel.closeRecipeDetail()
-                                android.widget.Toast.makeText(
-                                    this@MainActivity,
-                                    "Dodano $count składników do listy „$listName”",
-                                    android.widget.Toast.LENGTH_SHORT
-                                ).show()
+                                container.soundPlayer.play()
+                                bulkImportBanner = "Dodano $count składników do listy „$listName”"
                             }
                         )
                     }
@@ -219,7 +216,8 @@ class MainActivity : ComponentActivity() {
                                     notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                 }
                             },
-                            onTestNotification = listsViewModel::sendTestNotification
+                            onTestNotification = listsViewModel::sendTestNotification,
+                            onSetNotificationMode = listsViewModel::setNotificationMode
                         )
                     }
 
@@ -228,7 +226,10 @@ class MainActivity : ComponentActivity() {
                             viewModel = listsViewModel,
                             onOpenSettings = { showSettingsScreen = true },
                             onOpenServerAuth = { showServerAuthOverlay = true },
-                            onOpenRecipes = { showRecipeSearchScreen = true }
+                            onOpenRecipes = { showRecipeSearchScreen = true },
+                            soundPlayer = container.soundPlayer,
+                            bulkImportMessage = bulkImportBanner,
+                            onConsumeBulkImportMessage = { bulkImportBanner = null }
                         )
                     }
                 }

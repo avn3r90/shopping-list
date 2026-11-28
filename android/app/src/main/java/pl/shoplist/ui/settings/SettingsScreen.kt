@@ -40,6 +40,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -50,6 +54,7 @@ import pl.shoplist.data.local.AppMode
 import pl.shoplist.data.remote.dto.CreateInviteResponse
 import pl.shoplist.data.sync.SyncStatus
 import pl.shoplist.data.sync.WsConnectionState
+import pl.shoplist.notifications.NotificationMode
 import pl.shoplist.ui.lists.ShoppingListsUiState
 import pl.shoplist.ui.theme.AppTheme
 
@@ -69,9 +74,11 @@ fun SettingsScreen(
     onSyncNow: () -> Unit,
     onCreateInvite: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
-    onTestNotification: () -> Unit
+    onTestNotification: () -> Unit,
+    onSetNotificationMode: (NotificationMode) -> Unit = {}
 ) {
     val clipboard = LocalClipboardManager.current
+    var showChangelog by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -263,6 +270,20 @@ fun SettingsScreen(
                         )
                     }
 
+                    Text(
+                        text = "Tryb powiadomień i sygnałów listy",
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(NotificationMode.entries) { mode ->
+                            FilterChip(
+                                selected = mode == state.session.notificationMode,
+                                onClick = { onSetNotificationMode(mode) },
+                                label = { Text(mode.label) }
+                            )
+                        }
+                    }
+
                     val permLabel = if (hasNotificationPermission) "zgoda nadana" else "brak zgody"
                     val fcmLabel = when {
                         state.session.appMode != AppMode.SERVER -> "aktywne po połączeniu z serwerem"
@@ -292,15 +313,58 @@ fun SettingsScreen(
                 }
             }
 
-            Text(
-                text = "Wersja aplikacji: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Wersja aplikacji: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                TextButton(onClick = { showChangelog = true }) {
+                    Text("Changelog")
+                }
+            }
 
             Spacer(modifier = Modifier.height(12.dp))
         }
+    }
+
+    if (showChangelog) {
+        AlertDialog(
+            onDismissRequest = { showChangelog = false },
+            title = { Text("Historia zmian (Changelog)") },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CHANGELOG_ENTRIES.forEach { (version, notes) ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = version,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = notes,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showChangelog = false }) {
+                    Text("Zamknij")
+                }
+            }
+        )
     }
 
     createdInvite?.let { invite ->
@@ -349,3 +413,17 @@ fun SettingsScreen(
         )
     }
 }
+
+private val CHANGELOG_ENTRIES: List<Pair<String, String>> = listOf(
+    "v0.0.6" to "• Większe i czytelniejsze czcionki produktów oraz ilości na liście.\n" +
+        "• Zdjęcia dań przy wyszukiwaniu przepisów oraz wyróżnienie źródeł kolorami.\n" +
+        "• Animacje dodawania, wykreślania i importu składników z przepisów.\n" +
+        "• Dźwięk i wibracje przy zmianach na liście oraz wybór trybu powiadomień.\n" +
+        "• Uproszczony pasek statusu listy i historia zmian w Ustawieniach.",
+    "v0.0.5" to "• Wyszukiwarka przepisów (AniaGotuje, Jadłonomia) z masowym dodawaniem składników.\n" +
+        "• Przelicznik porcji oraz odbieranie linków z innych aplikacji.",
+    "v0.0.4" to "• Ekran Ustawień z możliwością zmiany trybu lokalnego na serwerowy.",
+    "v0.0.3" to "• Powiadomienia push o zmianach na listach i ich grupowanie.",
+    "v0.0.2" to "• Cztery motywy aplikacji: Ciemny, Jasny, AMOLED oraz Wysoki kontrast.",
+    "v0.0.1" to "• Pierwsza wersja z trybem lokalnym i synchronizacją z własnym serwerem."
+)

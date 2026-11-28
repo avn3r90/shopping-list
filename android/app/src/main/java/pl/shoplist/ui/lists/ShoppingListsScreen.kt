@@ -1,6 +1,19 @@
 package pl.shoplist.ui.lists
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -70,30 +83,40 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import pl.shoplist.data.local.AppMode
 import pl.shoplist.data.sync.SyncStatus
 import pl.shoplist.data.sync.WsConnectionState
 import pl.shoplist.domain.model.ShoppingItem
 import pl.shoplist.domain.model.ShoppingListSummary
+import pl.shoplist.notifications.SoundPlayer
 import pl.shoplist.ui.theme.warningAccentColor
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun ShoppingListsScreen(
     viewModel: ShoppingListsViewModel,
     onOpenSettings: () -> Unit,
     onOpenServerAuth: () -> Unit,
-    onOpenRecipes: () -> Unit
+    onOpenRecipes: () -> Unit,
+    soundPlayer: SoundPlayer? = null,
+    bulkImportMessage: String? = null,
+    onConsumeBulkImportMessage: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -256,6 +279,7 @@ fun ShoppingListsScreen(
                     onSubmit = {
                         if (newItemName.isNotBlank()) {
                             viewModel.addItem(newItemName, newItemQty)
+                            soundPlayer?.play()
                             newItemName = ""
                             newItemQty = ""
                         }
@@ -282,11 +306,76 @@ fun ShoppingListsScreen(
                 onAddListClick = { showCreateListDialog = true }
             )
 
+            AnimatedVisibility(
+                visible = bulkImportMessage != null,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                LaunchedEffect(bulkImportMessage) {
+                    if (bulkImportMessage != null) {
+                        delay(2600L)
+                        onConsumeBulkImportMessage()
+                    }
+                }
+                bulkImportMessage?.let { msg ->
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = msg,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                }
+            }
+
             if (state.lists.isEmpty() && !state.isLoading) {
                 EmptyListsPlaceholder(onCreateListClick = { showCreateListDialog = true })
             } else if (state.selectedList != null) {
+                val selectedId = state.selectedList?.id
                 val unchecked = state.uncheckedItems
                 val checked = state.checkedItems
+                val allIds = remember(unchecked, checked) {
+                    (unchecked.map { it.id } + checked.map { it.id }).toSet()
+                }
+                var knownIds by remember(selectedId) { mutableStateOf<Set<String>>(emptySet()) }
+                var hasInitialized by remember(selectedId) { mutableStateOf(false) }
+                var highlightIndices by remember(selectedId) { mutableStateOf<Map<String, Int>>(emptyMap()) }
+
+                LaunchedEffect(selectedId, allIds) {
+                    if (!hasInitialized) {
+                        knownIds = allIds
+                        hasInitialized = true
+                    } else {
+                        val added = (allIds - knownIds).toList()
+                        knownIds = allIds
+                        if (added.isNotEmpty()) {
+                            highlightIndices = added.mapIndexed { idx, id -> id to idx }.toMap()
+                            delay(1200L)
+                            highlightIndices = emptyMap()
+                        }
+                    }
+                }
 
                 if (unchecked.isEmpty() && checked.isEmpty()) {
                     EmptyItemsPlaceholder()
@@ -300,7 +389,14 @@ fun ShoppingListsScreen(
                             ShoppingItemCard(
                                 item = item,
                                 isServerMode = state.session.appMode == AppMode.SERVER,
-                                onToggle = { viewModel.toggleItemChecked(item.id) },
+                                highlightIndex = highlightIndices[item.id],
+                                modifier = Modifier.animateItemPlacement(
+                                    spring(
+                                        dampingRatio = Spring.DampingRatioLowBouncy,
+                                        stiffness = Spring.StiffnessMediumLow
+                                    )
+                                ),
+                                onToggle = { viewModel.toggleItemChecked(item.id); soundPlayer?.play() },
                                 onEdit = { editingItem = item },
                                 onDelete = { viewModel.deleteItem(item) }
                             )
@@ -317,11 +413,22 @@ fun ShoppingListsScreen(
                             }
                             if (showCheckedSection) {
                                 items(checked, key = { it.id }) { item ->
-                                    AnimatedVisibility(visible = true) {
+                                    AnimatedVisibility(
+                                        visible = true,
+                                        enter = expandVertically() + fadeIn(),
+                                        exit = shrinkVertically() + fadeOut()
+                                    ) {
                                         ShoppingItemCard(
                                             item = item,
                                             isServerMode = state.session.appMode == AppMode.SERVER,
-                                            onToggle = { viewModel.toggleItemChecked(item.id) },
+                                            highlightIndex = highlightIndices[item.id],
+                                            modifier = Modifier.animateItemPlacement(
+                                                spring(
+                                                    dampingRatio = Spring.DampingRatioLowBouncy,
+                                                    stiffness = Spring.StiffnessMediumLow
+                                                )
+                                            ),
+                                            onToggle = { viewModel.toggleItemChecked(item.id); soundPlayer?.play() },
                                             onEdit = { editingItem = item },
                                             onDelete = { viewModel.deleteItem(item) }
                                         )
@@ -417,13 +524,13 @@ private fun StatusSubtitleRow(state: ShoppingListsUiState) {
         state.pendingMutationsCount > 0 ->
             warningColor to "Do wysłania: ${state.pendingMutationsCount}"
         state.wsState == WsConnectionState.CONNECTED ->
-            MaterialTheme.colorScheme.primary to "Na żywo • v${state.lastSyncedVersion}"
+            MaterialTheme.colorScheme.primary to "Na żywo"
         state.wsState == WsConnectionState.CONNECTING ->
             warningColor to "Łączenie na żywo..."
         state.syncStatus is SyncStatus.Error ->
-            warningColor to "Offline • v${state.lastSyncedVersion}"
+            warningColor to "Offline"
         else ->
-            MaterialTheme.colorScheme.primary to "Zsynchronizowano • v${state.lastSyncedVersion}"
+            MaterialTheme.colorScheme.primary to "Zsynchronizowano"
     }
 
     Row(
@@ -504,6 +611,8 @@ private fun ListSelectorRow(
                 label = {
                     Text(
                         text = label,
+                        fontSize = 16.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -527,7 +636,13 @@ private fun ListSelectorRow(
                         modifier = Modifier.size(18.dp)
                     )
                 },
-                label = { Text("Nowa") }
+                label = {
+                    Text(
+                        text = "Nowa",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
             )
         }
     }
@@ -537,27 +652,80 @@ private fun ListSelectorRow(
 private fun ShoppingItemCard(
     item: ShoppingItem,
     isServerMode: Boolean,
+    highlightIndex: Int?,
+    modifier: Modifier = Modifier,
     onToggle: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val containerColor = if (item.checked) {
-        MaterialTheme.colorScheme.surface.copy(alpha = 0.65f)
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant
+    val scope = rememberCoroutineScope()
+    val entranceScale = remember { Animatable(if (highlightIndex != null) 0.88f else 1f) }
+    val entranceAlpha = remember { Animatable(if (highlightIndex != null) 0f else 1f) }
+    val glowAlpha = remember { Animatable(if (highlightIndex != null) 1f else 0f) }
+    val exitShift = remember { Animatable(0f) }
+    val exitAlpha = remember { Animatable(1f) }
+    var isDeleting by remember { mutableStateOf(false) }
+
+    LaunchedEffect(highlightIndex) {
+        if (highlightIndex != null) {
+            delay((highlightIndex * 45L).coerceAtMost(450L))
+            launch {
+                entranceAlpha.animateTo(1f, tween(200))
+            }
+            launch {
+                entranceScale.animateTo(
+                    1f,
+                    spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+                )
+            }
+            glowAlpha.animateTo(0f, tween(900))
+        }
     }
 
+    val containerColor by animateColorAsState(
+        targetValue = if (item.checked) {
+            MaterialTheme.colorScheme.surface.copy(alpha = 0.65f)
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant
+        },
+        animationSpec = tween(250),
+        label = "itemCardColor"
+    )
+    val contentAlpha by animateFloatAsState(
+        targetValue = if (item.checked) 0.65f else 1f,
+        animationSpec = tween(220),
+        label = "itemContentAlpha"
+    )
+    val checkIconScale by animateFloatAsState(
+        targetValue = if (item.checked) 1.08f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "checkIconScale"
+    )
+
     Card(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onToggle),
+            .animateContentSize()
+            .graphicsLayer {
+                scaleX = entranceScale.value
+                scaleY = entranceScale.value
+                alpha = entranceAlpha.value * exitAlpha.value
+                translationX = exitShift.value
+            }
+            .clickable(enabled = !isDeleting, onClick = onToggle),
         shape = RoundedCornerShape(14.dp),
+        border = if (glowAlpha.value > 0.02f) {
+            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = glowAlpha.value))
+        } else null,
         colors = CardDefaults.cardColors(containerColor = containerColor)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -572,16 +740,27 @@ private fun ShoppingItemCard(
                 } else {
                     MaterialTheme.colorScheme.primary
                 },
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier
+                    .size(28.dp)
+                    .graphicsLayer {
+                        scaleX = checkIconScale
+                        scaleY = checkIconScale
+                    }
             )
 
             Spacer(modifier = Modifier.width(12.dp))
 
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .graphicsLayer { alpha = contentAlpha }
+            ) {
                 Text(
                     text = item.name,
                     style = MaterialTheme.typography.bodyLarge.copy(
-                        fontWeight = if (item.checked) FontWeight.Normal else FontWeight.Medium,
+                        fontSize = 19.sp,
+                        lineHeight = 25.sp,
+                        fontWeight = if (item.checked) FontWeight.Normal else FontWeight.SemiBold,
                         textDecoration = if (item.checked) TextDecoration.LineThrough else TextDecoration.None
                     ),
                     color = if (item.checked) {
@@ -599,9 +778,14 @@ private fun ShoppingItemCard(
                     if (isServerMode && item.pendingSync) add("czeka na sync")
                 }
                 if (metaParts.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = metaParts.joinToString(" • "),
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = 15.sp,
+                            lineHeight = 20.sp,
+                            fontWeight = FontWeight.Medium
+                        ),
                         color = if (isServerMode && item.pendingSync) {
                             warningAccentColor()
                         } else {
@@ -611,7 +795,7 @@ private fun ShoppingItemCard(
                 }
             }
 
-            IconButton(onClick = onEdit) {
+            IconButton(onClick = onEdit, enabled = !isDeleting) {
                 Icon(
                     imageVector = Icons.Default.Edit,
                     contentDescription = "Edytuj produkt",
@@ -619,7 +803,18 @@ private fun ShoppingItemCard(
                 )
             }
 
-            IconButton(onClick = onDelete) {
+            IconButton(
+                enabled = !isDeleting,
+                onClick = {
+                    if (isDeleting) return@IconButton
+                    isDeleting = true
+                    scope.launch {
+                        launch { exitShift.animateTo(140f, tween(180)) }
+                        exitAlpha.animateTo(0f, tween(180))
+                        onDelete()
+                    }
+                }
+            ) {
                 Icon(
                     imageVector = Icons.Default.DeleteOutline,
                     contentDescription = "Usuń produkt",
@@ -659,7 +854,7 @@ private fun CheckedSectionHeader(
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = "Kupione ($count)",
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }

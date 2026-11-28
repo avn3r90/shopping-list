@@ -26,6 +26,7 @@ import pl.shoplist.data.sync.SyncScheduler
 import pl.shoplist.data.sync.WebSocketSyncManager
 import pl.shoplist.notifications.FcmTokenManager
 import pl.shoplist.notifications.NotificationHelper
+import pl.shoplist.notifications.SoundPlayer
 
 class AppContainer(application: Application) {
     val database: AppDatabase by lazy { AppDatabase.create(application) }
@@ -35,8 +36,9 @@ class AppContainer(application: Application) {
         RecipeRepository(sessionPreferences, apiClientFactory)
     }
     val notificationHelper: NotificationHelper by lazy {
-        NotificationHelper(application, database.memberDao())
+        NotificationHelper(application, database.memberDao(), sessionPreferences)
     }
+    val soundPlayer: SoundPlayer by lazy { SoundPlayer(application, sessionPreferences) }
     val fcmTokenManager: FcmTokenManager by lazy {
         FcmTokenManager(application, sessionPreferences, apiClientFactory)
     }

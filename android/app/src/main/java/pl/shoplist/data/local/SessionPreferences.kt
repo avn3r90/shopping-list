@@ -4,6 +4,7 @@ import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import pl.shoplist.notifications.NotificationMode
 import pl.shoplist.ui.theme.AppTheme
 
 enum class AppMode {
@@ -24,7 +25,8 @@ data class SessionConfig(
     val activeListId: String? = null,
     val tokenRevoked: Boolean = false,
     val lastFcmToken: String? = null,
-    val fcmTokenSynced: Boolean = false
+    val fcmTokenSynced: Boolean = false,
+    val notificationMode: NotificationMode = NotificationMode.SOUND
 ) {
     val isAuthenticated: Boolean
         get() = appMode == AppMode.SERVER && !deviceToken.isNullOrBlank() && !tokenRevoked
@@ -51,6 +53,9 @@ class SessionPreferences(context: Context) {
         val rawTheme = prefs.getString(KEY_APP_THEME, AppTheme.DARK.name)
         val theme = runCatching { AppTheme.valueOf(rawTheme ?: AppTheme.DARK.name) }
             .getOrDefault(AppTheme.DARK)
+        val rawMode2 = prefs.getString(KEY_NOTIFICATION_MODE, NotificationMode.SOUND.name)
+        val notifMode = runCatching { NotificationMode.valueOf(rawMode2 ?: NotificationMode.SOUND.name) }
+            .getOrDefault(NotificationMode.SOUND)
         return SessionConfig(
             appMode = mode,
             appTheme = theme,
@@ -66,7 +71,8 @@ class SessionPreferences(context: Context) {
             activeListId = prefs.getString(KEY_ACTIVE_LIST_ID, null),
             tokenRevoked = prefs.getBoolean(KEY_TOKEN_REVOKED, false),
             lastFcmToken = prefs.getString(KEY_LAST_FCM_TOKEN, null),
-            fcmTokenSynced = prefs.getBoolean(KEY_FCM_TOKEN_SYNCED, false)
+            fcmTokenSynced = prefs.getBoolean(KEY_FCM_TOKEN_SYNCED, false),
+            notificationMode = notifMode
         )
     }
 
@@ -76,6 +82,11 @@ class SessionPreferences(context: Context) {
             .putBoolean(KEY_FCM_TOKEN_SYNCED, synced)
             .apply()
         _state.value = _state.value.copy(lastFcmToken = token, fcmTokenSynced = synced)
+    }
+
+    fun setNotificationMode(mode: NotificationMode) {
+        prefs.edit().putString(KEY_NOTIFICATION_MODE, mode.name).apply()
+        _state.value = _state.value.copy(notificationMode = mode)
     }
 
     fun setAppTheme(theme: AppTheme) {
@@ -170,6 +181,7 @@ class SessionPreferences(context: Context) {
         private const val KEY_TOKEN_REVOKED = "token_revoked"
         private const val KEY_LAST_FCM_TOKEN = "last_fcm_token"
         private const val KEY_FCM_TOKEN_SYNCED = "fcm_token_synced"
+        private const val KEY_NOTIFICATION_MODE = "notification_mode"
 
         fun normalizeServerUrl(raw: String): String {
             val trimmed = raw.trim().trimEnd('/')

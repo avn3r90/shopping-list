@@ -24,26 +24,42 @@ class RecipeHtmlParserTest {
     }
 
     @Test
-    fun `parses aniagotuje search links excluding anchors`() {
+    fun `parses aniagotuje search links and thumbnails`() {
         val html = """
             <html><body>
-              <a href="/przepis/zupa-pomidorowa">Zupa pomidorowa</a>
-              <a href="/przepis/zupa-pomidorowa#comments-list">214</a>
-              <a href="/przepisy/zupy">Zupy</a>
-              <a href="/przepis/krem-z-pomidorow">Krem z pomidorów</a>
+              <article class="res-col">
+                <a href="/przepis/zupa-pomidorowa"><h2>Zupa pomidorowa</h2></a>
+                <a href="/przepis/zupa-pomidorowa">
+                  <img src="https://cdn.aniagotuje.com/full.jpg" srcset="https://cdn.aniagotuje.com/360.jpg 360w, https://cdn.aniagotuje.com/720.jpg 720w" />
+                </a>
+              </article>
+              <article class="res-col">
+                <a href="/przepis/krem-z-pomidorow"><h2>Krem z pomidorów</h2></a>
+              </article>
             </body></html>
         """.trimIndent()
         val res = RecipeHtmlParser.parseAniaGotujeSearch(html)
         assertEquals(2, res.size)
         assertEquals("Zupa pomidorowa", res[0].title)
         assertEquals("https://aniagotuje.pl/przepis/zupa-pomidorowa", res[0].url)
+        assertEquals("https://cdn.aniagotuje.com/360.jpg", res[0].imageUrl)
+        assertNull(res[1].imageUrl)
     }
 
     @Test
-    fun `parses jadlonomia wp json search`() {
+    fun `parses jadlonomia wp json search with featured image`() {
         val json = """
             [
-              {"id":1,"link":"https://jadlonomia.com/przepisy/curry-z-dyni/","title":{"rendered":"Curry z dyni &amp; nerkowców"}},
+              {
+                "id":1,
+                "link":"https://jadlonomia.com/przepisy/curry-z-dyni/",
+                "title":{"rendered":"Curry z dyni &amp; nerkowców"},
+                "_embedded":{
+                  "wp:featuredmedia":[
+                    {"source_url":"https://jadlonomia.com/full.jpg","media_details":{"sizes":{"medium":{"source_url":"https://jadlonomia.com/med.jpg"}}}}
+                  ]
+                }
+              },
               {"id":2,"link":"https://jadlonomia.com/o-mnie/","title":{"rendered":"O mnie"}}
             ]
         """.trimIndent()
@@ -51,6 +67,7 @@ class RecipeHtmlParserTest {
         assertEquals(1, res.size)
         assertEquals("Curry z dyni & nerkowców", res[0].title)
         assertEquals(RecipeSite.JADLONOMIA, res[0].site)
+        assertEquals("https://jadlonomia.com/med.jpg", res[0].imageUrl)
     }
 
     @Test

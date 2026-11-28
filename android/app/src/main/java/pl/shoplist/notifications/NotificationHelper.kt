@@ -13,12 +13,14 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import pl.shoplist.MainActivity
 import pl.shoplist.R
+import pl.shoplist.data.local.SessionPreferences
 import pl.shoplist.data.local.dao.MemberDao
 import pl.shoplist.data.sync.RemoteItemChange
 
 class NotificationHelper(
     private val context: Context,
-    private val memberDao: MemberDao
+    private val memberDao: MemberDao,
+    private val sessionPreferences: SessionPreferences
 ) {
     private val aggregator = NotificationAggregator(windowMillis = 10_000L)
 
@@ -28,17 +30,49 @@ class NotificationHelper(
 
     fun ensureChannel() {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-        val existing = manager.getNotificationChannel(CHANNEL_ID)
-        if (existing == null) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Zmiany na listach zakupów",
-                NotificationManager.IMPORTANCE_DEFAULT
-            ).apply {
-                description = "Powiadomienia o produktach dodanych, kupionych lub usuniętych przez domowników"
+        createChannelIfMissing(
+            manager = manager,
+            id = CHANNEL_ID_SOUND,
+            name = "Zmiany na listach (dźwięk)",
+            importance = NotificationManager.IMPORTANCE_DEFAULT,
+            enableVibration = true,
+            silent = false
+        )
+        createChannelIfMissing(
+            manager = manager,
+            id = CHANNEL_ID_VIBRATION,
+            name = "Zmiany na listach (wibracja)",
+            importance = NotificationManager.IMPORTANCE_DEFAULT,
+            enableVibration = true,
+            silent = true
+        )
+        createChannelIfMissing(
+            manager = manager,
+            id = CHANNEL_ID_SILENT,
+            name = "Zmiany na listach (ciche)",
+            importance = NotificationManager.IMPORTANCE_LOW,
+            enableVibration = false,
+            silent = true
+        )
+    }
+
+    private fun createChannelIfMissing(
+        manager: NotificationManager,
+        id: String,
+        name: String,
+        importance: Int,
+        enableVibration: Boolean,
+        silent: Boolean
+    ) {
+        if (manager.getNotificationChannel(id) != null) return
+        val channel = NotificationChannel(id, name, importance).apply {
+            description = "Powiadomienia o produktach dodanych, kupionych lub usuniętych przez domowników"
+            enableVibration(enableVibration)
+            if (silent) {
+                setSound(null, null)
             }
-            manager.createNotificationChannel(channel)
         }
+        manager.createNotificationChannel(channel)
     }
 
     fun hasNotificationPermission(): Boolean {
@@ -89,7 +123,14 @@ class NotificationHelper(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+        val mode = sessionPreferences.state.value.notificationMode
+        val channelId = when (mode) {
+            NotificationMode.SILENT -> CHANNEL_ID_SILENT
+            NotificationMode.VIBRATION -> CHANNEL_ID_VIBRATION
+            NotificationMode.SOUND -> CHANNEL_ID_SOUND
+        }
+
+        val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(plan.title)
             .setContentText(plan.summaryText)
@@ -98,6 +139,16 @@ class NotificationHelper(
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+
+        when (mode) {
+            NotificationMode.SILENT -> builder.setSilent(true)
+            NotificationMode.VIBRATION -> builder
+                .setSound(null)
+                .setDefaults(NotificationCompat.DEFAULT_VIBRATE)
+            NotificationMode.SOUND -> builder
+                .setDefaults(NotificationCompat.DEFAULT_SOUND or NotificationCompat.DEFAULT_VIBRATE)
+                .setSilent(false)
+        }
 
         if (plan.lines.size == 1) {
             builder.setStyle(NotificationCompat.BigTextStyle().bigText(plan.lines.first()))
@@ -114,7 +165,9 @@ class NotificationHelper(
     }
 
     companion object {
-        const val CHANNEL_ID = "shopping_updates"
+        const val CHANNEL_ID_SOUND = "shopping_updates_sound"
+        const val CHANNEL_ID_VIBRATION = "shopping_updates_vibrate"
+        const val CHANNEL_ID_SILENT = "shopping_updates_silent"
         const val GROUP_KEY = "shopping_updates_group"
         const val NOTIFICATION_ID = 1001
     }

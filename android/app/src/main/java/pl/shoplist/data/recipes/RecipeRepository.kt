@@ -48,7 +48,7 @@ class RecipeRepository(
                 if (filterSite == null || filterSite == RecipeSite.JADLONOMIA) {
                     runCatching {
                         val json = fetchPublicText(
-                            "https://jadlonomia.com/wp-json/wp/v2/posts?search=$encoded&per_page=10&_fields=id,link,title"
+                            "https://jadlonomia.com/wp-json/wp/v2/posts?search=$encoded&per_page=10&_embed=wp:featuredmedia&_fields=id,link,title,_links,_embedded"
                         )
                         RecipeHtmlParser.parseJadlonomiaWpJsonSearch(json)
                     }.getOrDefault(emptyList())

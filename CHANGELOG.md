@@ -1,0 +1,25 @@
+# Changelog
+
+## v0.0.6
+- Czytelniejsze i większe czcionki produktów oraz ilości na liście zakupów.
+- Zdjęcia dań przy wyszukiwaniu przepisów i wyraźne rozróżnienie kolorystyczne źródeł (AniaGotuje, Jadłonomia).
+- Płynne animacje dodawania, wykreślania i masowego importu składników z przepisów.
+- Krótki sygnał dźwiękowy lub wibracja przy dodawaniu i odhaczaniu produktów.
+- Wybór trybu powiadomień (cichy, wibracja, dźwięk) oraz odnośnik do historii zmian w Ustawieniach.
+- Uproszczony pasek statusu listy bez technicznego numeru wersji.
+
+## v0.0.5
+- Wyszukiwarka przepisów z AniaGotuje i Jadłonomia wraz z importem składników na listę.
+- Przeliczanie porcji i obsługa udostępniania linków bezpośrednio z przeglądarki.
+
+## v0.0.4
+- Ekran Ustawień z możliwością swobodnej zmiany trybu lokalnego na tryb z własnym serwerem.
+
+## v0.0.3
+- Powiadomienia o zmianach na wspólnych listach i ich grupowanie.
+
+## v0.0.2
+- Cztery motywy kolorystyczne aplikacji: Ciemny, Jasny, AMOLED oraz Wysoki kontrast.
+
+## v0.0.1
+- Pierwsza wersja aplikacji z trybem lokalnym oraz synchronizacją z własnym serwerem.

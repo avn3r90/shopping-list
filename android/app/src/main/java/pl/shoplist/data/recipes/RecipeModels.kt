@@ -8,7 +8,8 @@ enum class RecipeSite(val domain: String, val displayName: String) {
 data class RecipeSearchResult(
     val title: String,
     val url: String,
-    val site: RecipeSite
+    val site: RecipeSite,
+    val imageUrl: String? = null
 )
 
 data class RecipeIngredient(
@@ -26,6 +27,7 @@ data class RecipeDetail(
     val title: String,
     val servings: Double?,
     val description: String?,
+    val imageUrl: String? = null,
     val ingredients: List<RecipeIngredient>,
     val steps: List<String>
 )

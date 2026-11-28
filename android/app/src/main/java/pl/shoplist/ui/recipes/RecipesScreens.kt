@@ -1,5 +1,13 @@
 package pl.shoplist.ui.recipes
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,11 +31,12 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AddShoppingCart
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -36,6 +45,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,11 +71,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import kotlinx.coroutines.delay
 import pl.shoplist.data.recipes.RecipeDetail
 import pl.shoplist.data.recipes.RecipeIngredient
 import pl.shoplist.data.recipes.RecipeScaler
@@ -157,10 +172,15 @@ fun RecipeSearchScreen(
                     )
                 }
                 items(RecipeSite.entries) { site ->
+                    val siteColor = siteAccentColor(site)
                     FilterChip(
                         selected = state.filterSite == site,
                         onClick = { viewModel.onFilterSiteChange(site) },
-                        label = { Text(site.displayName) }
+                        label = { Text(site.displayName) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = siteColor,
+                            selectedLabelColor = Color.White
+                        )
                     )
                 }
             }
@@ -207,7 +227,7 @@ fun RecipeSearchScreen(
                             modifier = Modifier.padding(24.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.MenuBook,
+                                imageVector = Icons.AutoMirrored.Filled.MenuBook,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(52.dp)
@@ -296,41 +316,79 @@ fun RecipeSearchScreen(
     }
 }
 
+private fun siteAccentColor(site: RecipeSite): Color = when (site) {
+    RecipeSite.ANIA_GOTUJE -> Color(0xFF1B8A4B)
+    RecipeSite.JADLONOMIA -> Color(0xFFE06B14)
+}
+
 @Composable
 private fun RecipeSearchResultCard(
     result: RecipeSearchResult,
     onClick: () -> Unit
 ) {
+    val siteColor = siteAccentColor(result.site)
     Card(
         modifier = Modifier
             .fillMaxWidth()
+            .height(112.dp)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.5.dp, siteColor.copy(alpha = 0.65f)),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                color = MaterialTheme.colorScheme.primaryContainer,
-                shape = RoundedCornerShape(8.dp)
+            if (!result.imageUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = result.imageUrl,
+                    contentDescription = result.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(112.dp)
+                        .clip(RoundedCornerShape(topStart = 14.dp, bottomStart = 14.dp))
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(112.dp)
+                        .clip(RoundedCornerShape(topStart = 14.dp, bottomStart = 14.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.MenuBook,
+                        contentDescription = null,
+                        tint = siteColor,
+                        modifier = Modifier.size(36.dp)
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                Surface(
+                    color = siteColor,
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = result.site.displayName,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
                 Text(
-                    text = result.site.displayName,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    text = result.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            Text(
-                text = result.title,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }
@@ -346,11 +404,17 @@ fun RecipeDetailScreen(
     val state by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var showCustomScaleDialog by remember { mutableStateOf(false) }
+    var addedOverlayText by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
-                is RecipesEvent.ItemsAdded -> onAddedAndDone(event.count, event.listName)
+                is RecipesEvent.ItemsAdded -> {
+                    addedOverlayText = "Dodano ${event.count} składników!"
+                    delay(550L)
+                    addedOverlayText = null
+                    onAddedAndDone(event.count, event.listName)
+                }
                 is RecipesEvent.ErrorMessage -> snackbarHostState.showSnackbar(event.message)
             }
         }
@@ -383,8 +447,8 @@ fun RecipeDetailScreen(
                             }.orEmpty()
                             Text(
                                 text = "${rec.site.displayName}$servingsLabel",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = siteAccentColor(rec.site)
                             )
                         }
                     }
@@ -432,6 +496,33 @@ fun RecipeDetailScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            AnimatedVisibility(
+                visible = addedOverlayText != null,
+                enter = scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy)) + fadeIn(),
+                exit = fadeOut()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.primaryContainer)
+                        .padding(vertical = 14.dp, horizontal = 16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = addedOverlayText.orEmpty(),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+            }
             when {
                 state.isLoadingDetail -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

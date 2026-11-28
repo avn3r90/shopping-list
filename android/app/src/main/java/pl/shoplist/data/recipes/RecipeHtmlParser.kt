@@ -103,17 +103,72 @@ object RecipeHtmlParser {
         val seen = LinkedHashSet<String>()
         val results = mutableListOf<RecipeSearchResult>()
 
-        for (a in doc.select("a[href^='/przepis/'], a[href^='https://aniagotuje.pl/przepis/']")) {
-            val absUrl = a.absUrl("href").substringBefore('#').trim()
+        // Prefer structured article cards so each recipe keeps its thumbnail
+        for (article in doc.select("article.res-col, article")) {
+            val linkEl = article.selectFirst("a[href^='/przepis/'], a[href^='https://aniagotuje.pl/przepis/']")
+                ?: continue
+            val absUrl = linkEl.absUrl("href").substringBefore('#').trim()
             if (absUrl.isEmpty() || !absUrl.contains("/przepis/")) continue
-            val text = cleanText(a.text())
+
+            val titleEl = article.selectFirst("h2, h3") ?: linkEl
+            val text = cleanText(titleEl.text())
             if (text.length < 3) continue
+
+            val imgEl = article.selectFirst("img")
+            val imageUrl = extractAniaImageUrl(imgEl)
             if (seen.add(absUrl)) {
-                results.add(RecipeSearchResult(title = text, url = absUrl, site = RecipeSite.ANIA_GOTUJE))
+                results.add(
+                    RecipeSearchResult(
+                        title = text,
+                        url = absUrl,
+                        site = RecipeSite.ANIA_GOTUJE,
+                        imageUrl = imageUrl
+                    )
+                )
             }
             if (results.size >= 15) break
         }
+
+        if (results.isEmpty()) {
+            for (a in doc.select("a[href^='/przepis/'], a[href^='https://aniagotuje.pl/przepis/']")) {
+                val absUrl = a.absUrl("href").substringBefore('#').trim()
+                if (absUrl.isEmpty() || !absUrl.contains("/przepis/")) continue
+                val text = cleanText(a.text())
+                if (text.length < 3) continue
+                if (seen.add(absUrl)) {
+                    results.add(
+                        RecipeSearchResult(
+                            title = text,
+                            url = absUrl,
+                            site = RecipeSite.ANIA_GOTUJE,
+                            imageUrl = extractAniaImageUrl(a.selectFirst("img"))
+                        )
+                    )
+                }
+                if (results.size >= 15) break
+            }
+        }
         return results
+    }
+
+    private fun extractAniaImageUrl(img: Element?): String? {
+        if (img == null) return null
+        val srcset = img.attr("srcset").trim()
+        if (srcset.isNotEmpty()) {
+            val preferred = srcset.split(",")
+                .mapNotNull { entry ->
+                    val parts = entry.trim().split(Regex("\\s+"))
+                    val url = parts.firstOrNull()?.takeIf { it.startsWith("http") } ?: return@mapNotNull null
+                    val width = parts.getOrNull(1)?.removeSuffix("w")?.toIntOrNull() ?: 0
+                    url to width
+                }
+                .sortedBy { it.second }
+                .firstOrNull { it.second >= 320 }
+                ?.first
+            if (!preferred.isNullOrBlank()) return preferred
+        }
+        return img.absUrl("data-src").takeIf { it.startsWith("http") }
+            ?: img.absUrl("src").takeIf { it.startsWith("http") }
     }
 
     fun parseJadlonomiaWpJsonSearch(json: String): List<RecipeSearchResult> {
@@ -128,8 +183,26 @@ object RecipeHtmlParser {
             val rawTitle = obj.getAsJsonObject("title")?.get("rendered")?.asString ?: continue
             val title = cleanText(Parser.unescapeEntities(rawTitle, false))
             if (title.isEmpty()) continue
+
+            val imageUrl = runCatching {
+                val mediaArr = obj.getAsJsonObject("_embedded")
+                    ?.getAsJsonArray("wp:featuredmedia")
+                val media = mediaArr?.firstOrNull()?.asJsonObject
+                val sizes = media?.getAsJsonObject("media_details")?.getAsJsonObject("sizes")
+                sizes?.getAsJsonObject("medium_large")?.get("source_url")?.asString
+                    ?: sizes?.getAsJsonObject("medium")?.get("source_url")?.asString
+                    ?: media?.get("source_url")?.asString
+            }.getOrNull()?.takeIf { it.startsWith("http") }
+
             if (seen.add(link)) {
-                results.add(RecipeSearchResult(title = title, url = link, site = RecipeSite.JADLONOMIA))
+                results.add(
+                    RecipeSearchResult(
+                        title = title,
+                        url = link,
+                        site = RecipeSite.JADLONOMIA,
+                        imageUrl = imageUrl
+                    )
+                )
             }
         }
         return results

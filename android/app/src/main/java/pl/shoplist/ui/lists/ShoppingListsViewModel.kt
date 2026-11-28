@@ -31,6 +31,7 @@ import pl.shoplist.domain.model.ShoppingItem
 import pl.shoplist.domain.model.ShoppingListSummary
 import pl.shoplist.notifications.FcmTokenManager
 import pl.shoplist.notifications.NotificationHelper
+import pl.shoplist.notifications.NotificationMode
 
 data class ShoppingListsUiState(
     val lists: List<ShoppingListSummary> = emptyList(),
@@ -141,6 +142,10 @@ class ShoppingListsViewModel(
 
     fun setAppTheme(theme: pl.shoplist.ui.theme.AppTheme) {
         sessionPreferences.setAppTheme(theme)
+    }
+
+    fun setNotificationMode(mode: NotificationMode) {
+        sessionPreferences.setNotificationMode(mode)
     }
 
     fun reopenOnboardingWizard() {
