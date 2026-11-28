@@ -135,6 +135,10 @@ class ShoppingListsViewModel(
         }
     }
 
+    fun setAppTheme(theme: pl.shoplist.ui.theme.AppTheme) {
+        sessionPreferences.setAppTheme(theme)
+    }
+
     fun switchToLocalOnlyMode() {
         viewModelScope.launch {
             webSocketSyncManager.disconnect()

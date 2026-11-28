@@ -4,6 +4,7 @@ import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import pl.shoplist.ui.theme.AppTheme
 
 enum class AppMode {
     UNSELECTED,
@@ -13,6 +14,7 @@ enum class AppMode {
 
 data class SessionConfig(
     val appMode: AppMode = AppMode.UNSELECTED,
+    val appTheme: AppTheme = AppTheme.DARK,
     val serverUrl: String = DEFAULT_SERVER_URL,
     val deviceToken: String? = null,
     val userId: String = LOCAL_USER_ID,
@@ -44,8 +46,12 @@ class SessionPreferences(context: Context) {
         val rawMode = prefs.getString(KEY_APP_MODE, AppMode.UNSELECTED.name)
         val mode = runCatching { AppMode.valueOf(rawMode ?: AppMode.UNSELECTED.name) }
             .getOrDefault(AppMode.UNSELECTED)
+        val rawTheme = prefs.getString(KEY_APP_THEME, AppTheme.DARK.name)
+        val theme = runCatching { AppTheme.valueOf(rawTheme ?: AppTheme.DARK.name) }
+            .getOrDefault(AppTheme.DARK)
         return SessionConfig(
             appMode = mode,
+            appTheme = theme,
             serverUrl = prefs.getString(KEY_SERVER_URL, SessionConfig.DEFAULT_SERVER_URL)
                 ?: SessionConfig.DEFAULT_SERVER_URL,
             deviceToken = prefs.getString(KEY_DEVICE_TOKEN, null),
@@ -58,6 +64,11 @@ class SessionPreferences(context: Context) {
             activeListId = prefs.getString(KEY_ACTIVE_LIST_ID, null),
             tokenRevoked = prefs.getBoolean(KEY_TOKEN_REVOKED, false)
         )
+    }
+
+    fun setAppTheme(theme: AppTheme) {
+        prefs.edit().putString(KEY_APP_THEME, theme.name).apply()
+        _state.value = _state.value.copy(appTheme = theme)
     }
 
     fun selectLocalOnlyMode() {
@@ -129,6 +140,7 @@ class SessionPreferences(context: Context) {
 
     companion object {
         private const val KEY_APP_MODE = "app_mode"
+        private const val KEY_APP_THEME = "app_theme"
         private const val KEY_SERVER_URL = "server_url"
         private const val KEY_DEVICE_TOKEN = "device_token"
         private const val KEY_USER_ID = "user_id"

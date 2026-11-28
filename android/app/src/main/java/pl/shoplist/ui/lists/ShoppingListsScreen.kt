@@ -89,7 +89,8 @@ import pl.shoplist.data.sync.SyncStatus
 import pl.shoplist.data.sync.WsConnectionState
 import pl.shoplist.domain.model.ShoppingItem
 import pl.shoplist.domain.model.ShoppingListSummary
-import pl.shoplist.ui.theme.AmberWarning
+import pl.shoplist.ui.theme.AppTheme
+import pl.shoplist.ui.theme.warningAccentColor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -386,6 +387,7 @@ fun ShoppingListsScreen(
         ModeAndSettingsDialog(
             state = state,
             onDismiss = { showSettingsDialog = false },
+            onSelectTheme = viewModel::setAppTheme,
             onSyncNow = {
                 showSettingsDialog = false
                 viewModel.syncNow()
@@ -454,21 +456,22 @@ fun ShoppingListsScreen(
 
 @Composable
 private fun StatusSubtitleRow(state: ShoppingListsUiState) {
+    val warningColor = warningAccentColor()
     val (dotColor, text) = when {
         state.session.appMode == AppMode.LOCAL_ONLY ->
             MaterialTheme.colorScheme.primary to "Tryb lokalny (bez serwera)"
         state.syncStatus is SyncStatus.TokenRevoked || state.session.tokenRevoked ->
             MaterialTheme.colorScheme.error to "Token wygasł — zaloguj ponownie"
         state.syncStatus is SyncStatus.Syncing ->
-            AmberWarning to "Synchronizowanie..."
+            warningColor to "Synchronizowanie..."
         state.pendingMutationsCount > 0 ->
-            AmberWarning to "Do wysłania: ${state.pendingMutationsCount}"
+            warningColor to "Do wysłania: ${state.pendingMutationsCount}"
         state.wsState == WsConnectionState.CONNECTED ->
             MaterialTheme.colorScheme.primary to "Na żywo • v${state.lastSyncedVersion}"
         state.wsState == WsConnectionState.CONNECTING ->
-            AmberWarning to "Łączenie na żywo..."
+            warningColor to "Łączenie na żywo..."
         state.syncStatus is SyncStatus.Error ->
-            AmberWarning to "Offline • v${state.lastSyncedVersion}"
+            warningColor to "Offline • v${state.lastSyncedVersion}"
         else ->
             MaterialTheme.colorScheme.primary to "Zsynchronizowano • v${state.lastSyncedVersion}"
     }
@@ -650,7 +653,7 @@ private fun ShoppingItemCard(
                         text = metaParts.joinToString(" • "),
                         style = MaterialTheme.typography.labelMedium,
                         color = if (isServerMode && item.pendingSync) {
-                            AmberWarning
+                            warningAccentColor()
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         }
@@ -928,6 +931,7 @@ private fun EditItemDialog(
 private fun ModeAndSettingsDialog(
     state: ShoppingListsUiState,
     onDismiss: () -> Unit,
+    onSelectTheme: (AppTheme) -> Unit,
     onSyncNow: () -> Unit,
     onCreateInvite: () -> Unit,
     onConnectServer: () -> Unit,
@@ -935,9 +939,23 @@ private fun ModeAndSettingsDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Tryb pracy i synchronizacja") },
+        title = { Text("Ustawienia i wygląd") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Motyw kolorystyczny",
+                    style = MaterialTheme.typography.titleSmall
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(AppTheme.entries) { theme ->
+                        FilterChip(
+                            selected = theme == state.session.appTheme,
+                            onClick = { onSelectTheme(theme) },
+                            label = { Text(theme.label) }
+                        )
+                    }
+                }
+                HorizontalDivider()
                 if (state.session.appMode == AppMode.LOCAL_ONLY) {
                     Text(
                         text = "Aktywny tryb: Lokalny (bez serwera)",

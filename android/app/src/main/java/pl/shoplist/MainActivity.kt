@@ -31,8 +31,9 @@ class MainActivity : ComponentActivity() {
         val container = (application as ShopListApp).container
 
         setContent {
-            ShopListTheme {
-                val session by container.sessionPreferences.state.collectAsState()
+            val session by container.sessionPreferences.state.collectAsState()
+
+            ShopListTheme(appTheme = session.appTheme) {
 
                 val listsViewModel: ShoppingListsViewModel = viewModel(
                     factory = ShoppingListsViewModel.Factory(
@@ -80,6 +81,10 @@ class MainActivity : ComponentActivity() {
 
                     session.appMode == AppMode.UNSELECTED -> {
                         OnboardingModeScreen(
+                            selectedTheme = session.appTheme,
+                            onSelectTheme = { theme ->
+                                container.sessionPreferences.setAppTheme(theme)
+                            },
                             onChooseLocalOnly = {
                                 listsViewModel.chooseLocalOnlyMode()
                             },
