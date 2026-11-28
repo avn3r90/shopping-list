@@ -1,0 +1,16 @@
+# Android build & local config
+android/.gradle/
+android/local.properties
+android/**/build/
+android/captures/
+android/.idea/
+android/*.iml
+android/google-services.json
+
+# Server / local secrets & data
+server/.env
+server/*.db
+server/*.sqlite*
+*.exe
+*.log
+.DS_Store

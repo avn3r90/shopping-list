@@ -1,0 +1,60 @@
+package pl.shoplist.data.local.dao
+
+import androidx.room.ColumnInfo
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+import pl.shoplist.data.local.entity.ShoppingListEntity
+
+data class ShoppingListWithCountRow(
+    val id: String,
+    val name: String,
+    @ColumnInfo(name = "sort_order")
+    val sortOrder: Int,
+    @ColumnInfo(name = "updated_at")
+    val updatedAt: String,
+    val version: Long,
+    @ColumnInfo(name = "pending_sync")
+    val pendingSync: Boolean,
+    @ColumnInfo(name = "unchecked_count")
+    val uncheckedCount: Int,
+    @ColumnInfo(name = "total_count")
+    val totalCount: Int
+)
+
+@Dao
+interface ShoppingListDao {
+    @Query(
+        """
+        SELECT l.id, l.name, l.sort_order, l.updated_at, l.version, l.pending_sync,
+               COALESCE(SUM(CASE WHEN i.id IS NOT NULL AND i.checked = 0 THEN 1 ELSE 0 END), 0) AS unchecked_count,
+               COUNT(i.id) AS total_count
+        FROM shopping_lists l
+        LEFT JOIN shopping_items i ON i.list_id = l.id AND i.deleted = 0
+        WHERE l.deleted = 0
+        GROUP BY l.id
+        ORDER BY l.sort_order ASC, l.name COLLATE NOCASE ASC
+        """
+    )
+    fun observeActiveListsWithCounts(): Flow<List<ShoppingListWithCountRow>>
+
+    @Query("SELECT * FROM shopping_lists WHERE id = :listId LIMIT 1")
+    suspend fun getById(listId: String): ShoppingListEntity?
+
+    @Query("SELECT COUNT(*) FROM shopping_lists")
+    suspend fun countAll(): Int
+
+    @Query("SELECT COALESCE(MAX(sort_order), -1) FROM shopping_lists WHERE deleted = 0")
+    suspend fun getMaxSortOrder(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(list: ShoppingListEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(lists: List<ShoppingListEntity>)
+
+    @Query("DELETE FROM shopping_lists")
+    suspend fun deleteAll()
+}

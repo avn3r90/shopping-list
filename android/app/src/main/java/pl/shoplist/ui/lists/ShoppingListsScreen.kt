@@ -1,0 +1,823 @@
+package pl.shoplist.ui.lists
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import pl.shoplist.domain.model.ShoppingItem
+import pl.shoplist.domain.model.ShoppingListSummary
+import pl.shoplist.ui.theme.AmberWarning
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ShoppingListsScreen(
+    viewModel: ShoppingListsViewModel
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    var showMenu by remember { mutableStateOf(false) }
+    var showCreateListDialog by remember { mutableStateOf(false) }
+    var showRenameListDialog by remember { mutableStateOf(false) }
+    var showDeleteListConfirm by remember { mutableStateOf(false) }
+    var showServerSettingsDialog by remember { mutableStateOf(false) }
+    var editingItem by remember { mutableStateOf<ShoppingItem?>(null) }
+    var showCheckedSection by rememberSaveable { mutableStateOf(true) }
+
+    var newItemName by rememberSaveable { mutableStateOf("") }
+    var newItemQty by rememberSaveable { mutableStateOf("") }
+
+    LaunchedEffect(Unit) {
+        viewModel.events.collect { event ->
+            when (event) {
+                is ShoppingUiEvent.ItemDeleted -> {
+                    val result = snackbarHostState.showSnackbar(
+                        message = "Usunięto: ${event.itemName}",
+                        actionLabel = "Cofnij",
+                        duration = SnackbarDuration.Short
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        viewModel.restoreItem(event.itemId)
+                    }
+                }
+                is ShoppingUiEvent.Message -> {
+                    snackbarHostState.showSnackbar(event.text)
+                }
+            }
+        }
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.onBackground
+                ),
+                title = {
+                    Column {
+                        Text(
+                            text = "Listy zakupów",
+                            style = MaterialTheme.typography.titleLarge
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (state.pendingMutationsCount > 0) AmberWarning
+                                        else MaterialTheme.colorScheme.primary
+                                    )
+                            )
+                            Text(
+                                text = if (state.pendingMutationsCount > 0) {
+                                    "Lokalny Room • do sync: ${state.pendingMutationsCount}"
+                                } else {
+                                    "Lokalny Room • tryb testowy"
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showServerSettingsDialog = true }) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = "Ustawienia serwera"
+                        )
+                    }
+                    Box {
+                        IconButton(onClick = { showMenu = true }) {
+                            Icon(
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = "Więcej opcji"
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showMenu,
+                            onDismissRequest = { showMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Nowa lista") },
+                                onClick = {
+                                    showMenu = false
+                                    showCreateListDialog = true
+                                }
+                            )
+                            if (state.selectedList != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Zmień nazwę listy") },
+                                    onClick = {
+                                        showMenu = false
+                                        showRenameListDialog = true
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Wyczyść kupione") },
+                                    onClick = {
+                                        showMenu = false
+                                        viewModel.clearCheckedItems()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Usuń tę listę") },
+                                    onClick = {
+                                        showMenu = false
+                                        showDeleteListConfirm = true
+                                    }
+                                )
+                            }
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text("Resetuj dane testowe") },
+                                onClick = {
+                                    showMenu = false
+                                    viewModel.resetMockData()
+                                }
+                            )
+                        }
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            if (state.selectedList != null) {
+                QuickAddItemBar(
+                    name = newItemName,
+                    quantity = newItemQty,
+                    onNameChange = { newItemName = it },
+                    onQuantityChange = { newItemQty = it },
+                    onSubmit = {
+                        if (newItemName.isNotBlank()) {
+                            viewModel.addItem(newItemName, newItemQty)
+                            newItemName = ""
+                            newItemQty = ""
+                        }
+                    }
+                )
+            }
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            ListSelectorRow(
+                lists = state.lists,
+                selectedListId = state.selectedList?.id,
+                onSelectList = viewModel::selectList,
+                onAddListClick = { showCreateListDialog = true }
+            )
+
+            if (state.lists.isEmpty() && !state.isLoading) {
+                EmptyListsPlaceholder(onCreateListClick = { showCreateListDialog = true })
+            } else if (state.selectedList != null) {
+                val unchecked = state.uncheckedItems
+                val checked = state.checkedItems
+
+                if (unchecked.isEmpty() && checked.isEmpty()) {
+                    EmptyItemsPlaceholder()
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(unchecked, key = { it.id }) { item ->
+                            ShoppingItemCard(
+                                item = item,
+                                onToggle = { viewModel.toggleItemChecked(item.id) },
+                                onEdit = { editingItem = item },
+                                onDelete = { viewModel.deleteItem(item) }
+                            )
+                        }
+
+                        if (checked.isNotEmpty()) {
+                            item(key = "checked_header") {
+                                CheckedSectionHeader(
+                                    count = checked.size,
+                                    expanded = showCheckedSection,
+                                    onToggleExpand = { showCheckedSection = !showCheckedSection },
+                                    onClearAll = viewModel::clearCheckedItems
+                                )
+                            }
+                            if (showCheckedSection) {
+                                items(checked, key = { it.id }) { item ->
+                                    AnimatedVisibility(visible = true) {
+                                        ShoppingItemCard(
+                                            item = item,
+                                            onToggle = { viewModel.toggleItemChecked(item.id) },
+                                            onEdit = { editingItem = item },
+                                            onDelete = { viewModel.deleteItem(item) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        item(key = "bottom_spacer") {
+                            Spacer(modifier = Modifier.height(16.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showCreateListDialog) {
+        TextInputDialog(
+            title = "Nowa lista zakupów",
+            label = "Nazwa listy",
+            initialValue = "",
+            confirmLabel = "Utwórz",
+            onDismiss = { showCreateListDialog = false },
+            onConfirm = { name ->
+                viewModel.createList(name)
+                showCreateListDialog = false
+            }
+        )
+    }
+
+    if (showRenameListDialog && state.selectedList != null) {
+        TextInputDialog(
+            title = "Zmień nazwę listy",
+            label = "Nazwa listy",
+            initialValue = state.selectedList?.name.orEmpty(),
+            confirmLabel = "Zapisz",
+            onDismiss = { showRenameListDialog = false },
+            onConfirm = { name ->
+                viewModel.renameCurrentList(name)
+                showRenameListDialog = false
+            }
+        )
+    }
+
+    if (showDeleteListConfirm && state.selectedList != null) {
+        AlertDialog(
+            onDismissRequest = { showDeleteListConfirm = false },
+            title = { Text("Usunąć listę?") },
+            text = {
+                Text("Lista „${state.selectedList?.name}” zostanie oznaczona jako usunięta.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteListConfirm = false
+                        viewModel.deleteCurrentList()
+                    }
+                ) {
+                    Text("Usuń", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteListConfirm = false }) {
+                    Text("Anuluj")
+                }
+            }
+        )
+    }
+
+    editingItem?.let { item ->
+        EditItemDialog(
+            item = item,
+            onDismiss = { editingItem = null },
+            onSave = { name, qty ->
+                viewModel.updateItem(item.id, name, qty)
+                editingItem = null
+            }
+        )
+    }
+
+    if (showServerSettingsDialog) {
+        ServerConfigPreviewDialog(
+            currentUrl = state.session.serverUrl,
+            onDismiss = { showServerSettingsDialog = false },
+            onSaveUrl = { url ->
+                viewModel.updateServerUrl(url)
+                showServerSettingsDialog = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun ListSelectorRow(
+    lists: List<ShoppingListSummary>,
+    selectedListId: String?,
+    onSelectList: (String) -> Unit,
+    onAddListClick: () -> Unit
+) {
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        items(lists, key = { it.id }) { list ->
+            val selected = list.id == selectedListId
+            val label = if (list.uncheckedCount > 0) {
+                "${list.name} (${list.uncheckedCount})"
+            } else {
+                list.name
+            }
+            FilterChip(
+                selected = selected,
+                onClick = { onSelectList(list.id) },
+                label = {
+                    Text(
+                        text = label,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            )
+        }
+        item(key = "add_list_chip") {
+            FilterChip(
+                selected = false,
+                onClick = onAddListClick,
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                },
+                label = { Text("Nowa") }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ShoppingItemCard(
+    item: ShoppingItem,
+    onToggle: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val containerColor = if (item.checked) {
+        MaterialTheme.colorScheme.surface.copy(alpha = 0.65f)
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant
+    }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onToggle),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = containerColor)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = if (item.checked) {
+                    Icons.Default.CheckCircle
+                } else {
+                    Icons.Default.RadioButtonUnchecked
+                },
+                contentDescription = if (item.checked) "Kupione" else "Do kupienia",
+                tint = if (item.checked) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+                } else {
+                    MaterialTheme.colorScheme.primary
+                },
+                modifier = Modifier.size(24.dp)
+            )
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = item.name,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontWeight = if (item.checked) FontWeight.Normal else FontWeight.Medium,
+                        textDecoration = if (item.checked) TextDecoration.LineThrough else TextDecoration.None
+                    ),
+                    color = if (item.checked) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                val metaParts = buildList {
+                    if (!item.quantity.isNullOrBlank()) add(item.quantity)
+                    if (!item.authorName.isNullOrBlank()) add(item.authorName)
+                    if (item.pendingSync) add("czeka na sync")
+                }
+                if (metaParts.isNotEmpty()) {
+                    Text(
+                        text = metaParts.joinToString(" • "),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (item.pendingSync) {
+                            AmberWarning
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                }
+            }
+
+            IconButton(onClick = onEdit) {
+                Icon(
+                    imageVector = Icons.Default.Edit,
+                    contentDescription = "Edytuj produkt",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            IconButton(onClick = onDelete) {
+                Icon(
+                    imageVector = Icons.Default.DeleteOutline,
+                    contentDescription = "Usuń produkt",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CheckedSectionHeader(
+    count: Int,
+    expanded: Boolean,
+    onToggleExpand: () -> Unit,
+    onClearAll: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onToggleExpand)
+                .padding(vertical = 6.dp, horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = "Kupione ($count)",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        TextButton(onClick = onClearAll) {
+            Icon(
+                imageVector = Icons.Default.CleaningServices,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text("Wyczyść")
+        }
+    }
+}
+
+@Composable
+private fun QuickAddItemBar(
+    name: String,
+    quantity: String,
+    onNameChange: (String) -> Unit,
+    onQuantityChange: (String) -> Unit,
+    onSubmit: () -> Unit
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 6.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .imePadding()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = name,
+                onValueChange = onNameChange,
+                placeholder = { Text("Dodaj produkt...") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                modifier = Modifier.weight(1.7f)
+            )
+            OutlinedTextField(
+                value = quantity,
+                onValueChange = onQuantityChange,
+                placeholder = { Text("Ilość") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onSubmit() }),
+                modifier = Modifier.weight(1f)
+            )
+            FilledIconButton(
+                onClick = onSubmit,
+                enabled = name.isNotBlank(),
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ),
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = "Dodaj do listy"
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyListsPlaceholder(onCreateListClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            imageVector = Icons.Default.ShoppingCart,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(56.dp)
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = "Brak list zakupów",
+            style = MaterialTheme.typography.titleMedium
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "Utwórz pierwszą listę, aby zapisywać produkty offline.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(20.dp))
+        Button(onClick = onCreateListClick) {
+            Text("Utwórz listę")
+        }
+    }
+}
+
+@Composable
+private fun EmptyItemsPlaceholder() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            imageVector = Icons.Default.ShoppingCart,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+            modifier = Modifier.size(48.dp)
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = "Lista jest pusta",
+            style = MaterialTheme.typography.titleMedium
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = "Wpisz nazwę produktu na dole ekranu, aby dodać go do listy.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun TextInputDialog(
+    title: String,
+    label: String,
+    initialValue: String,
+    confirmLabel: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var value by remember { mutableStateOf(initialValue) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = value,
+                onValueChange = { value = it },
+                label = { Text(label) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(value) },
+                enabled = value.isNotBlank()
+            ) {
+                Text(confirmLabel)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Anuluj")
+            }
+        }
+    )
+}
+
+@Composable
+private fun EditItemDialog(
+    item: ShoppingItem,
+    onDismiss: () -> Unit,
+    onSave: (String, String?) -> Unit
+) {
+    var name by remember { mutableStateOf(item.name) }
+    var quantity by remember { mutableStateOf(item.quantity.orEmpty()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edytuj produkt") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Nazwa produktu") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = quantity,
+                    onValueChange = { quantity = it },
+                    label = { Text("Ilość (opcjonalnie)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(name, quantity.takeIf { it.isNotBlank() }) },
+                enabled = name.isNotBlank()
+            ) {
+                Text("Zapisz")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Anuluj")
+            }
+        }
+    )
+}
+
+@Composable
+private fun ServerConfigPreviewDialog(
+    currentUrl: String,
+    onDismiss: () -> Unit,
+    onSaveUrl: (String) -> Unit
+) {
+    var url by remember { mutableStateOf(currentUrl) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Konfiguracja serwera") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "W Etapie 1 aplikacja działa na lokalnym Room z danymi testowymi. Logowanie tokenem zaproszenia i synchronizacja z serwerem zostaną podłączone w Etapie 2.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = url,
+                    onValueChange = { url = it },
+                    label = { Text("Adres serwera (np. http://10.0.2.2:8080)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSaveUrl(url) },
+                enabled = url.isNotBlank()
+            ) {
+                Text("Zapisz adres")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Zamknij")
+            }
+        }
+    )
+}

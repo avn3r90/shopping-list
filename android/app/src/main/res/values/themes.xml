@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.ShopList" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorBackground">#0F1412</item>
+        <item name="android:statusBarColor">#0F1412</item>
+        <item name="android:navigationBarColor">#151C19</item>
+    </style>
+</resources>

@@ -1,0 +1,27 @@
+package pl.shoplist.data.repository
+
+import kotlinx.coroutines.flow.Flow
+import pl.shoplist.domain.model.Member
+import pl.shoplist.domain.model.ShoppingItem
+import pl.shoplist.domain.model.ShoppingListSummary
+
+interface ShoppingRepository {
+    fun observeLists(): Flow<List<ShoppingListSummary>>
+    fun observeItems(listId: String): Flow<List<ShoppingItem>>
+    fun observePendingMutationCount(): Flow<Int>
+    fun observeMembers(): Flow<List<Member>>
+
+    suspend fun createList(name: String): String
+    suspend fun renameList(listId: String, name: String)
+    suspend fun deleteList(listId: String)
+
+    suspend fun addItem(listId: String, name: String, quantity: String?): String
+    suspend fun updateItem(itemId: String, name: String, quantity: String?)
+    suspend fun toggleItemChecked(itemId: String)
+    suspend fun deleteItem(itemId: String)
+    suspend fun restoreItem(itemId: String)
+    suspend fun clearCheckedItems(listId: String): Int
+
+    suspend fun seedMockDataIfEmpty()
+    suspend fun resetMockData()
+}
