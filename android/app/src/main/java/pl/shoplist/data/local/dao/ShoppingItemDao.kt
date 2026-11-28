@@ -54,6 +54,12 @@ interface ShoppingItemDao {
     @Query("SELECT * FROM shopping_items WHERE list_id = :listId AND deleted = 0")
     suspend fun getActiveItemsForList(listId: String): List<ShoppingItemEntity>
 
+    @Query("SELECT * FROM shopping_items WHERE deleted = 0")
+    suspend fun getAllActive(): List<ShoppingItemEntity>
+
+    @Query("SELECT * FROM shopping_items WHERE id IN (:ids)")
+    suspend fun getByIds(ids: List<String>): List<ShoppingItemEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(item: ShoppingItemEntity)
 

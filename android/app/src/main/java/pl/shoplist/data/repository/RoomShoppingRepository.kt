@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import pl.shoplist.core.TimeUtil
 import pl.shoplist.data.local.AppDatabase
+import pl.shoplist.data.local.AppMode
 import pl.shoplist.data.local.SessionPreferences
 import pl.shoplist.data.local.entity.ShoppingItemEntity
 import pl.shoplist.data.local.entity.ShoppingListEntity
@@ -15,7 +16,8 @@ import pl.shoplist.domain.model.ShoppingListSummary
 
 class RoomShoppingRepository(
     private val db: AppDatabase,
-    private val sessionPreferences: SessionPreferences
+    private val sessionPreferences: SessionPreferences,
+    private val onLocalMutationRecorded: () -> Unit = {}
 ) : ShoppingRepository {
 
     private val listDao = db.shoppingListDao()
@@ -23,6 +25,9 @@ class RoomShoppingRepository(
     private val memberDao = db.memberDao()
     private val outboxDao = db.outboxDao()
     private val syncStateDao = db.syncStateDao()
+
+    private fun isServerMode(): Boolean =
+        sessionPreferences.state.value.appMode == AppMode.SERVER
 
     override fun observeLists(): Flow<List<ShoppingListSummary>> =
         listDao.observeActiveListsWithCounts().map { rows ->
@@ -66,6 +71,7 @@ class RoomShoppingRepository(
         val cleanName = name.trim()
         require(cleanName.isNotEmpty()) { "Nazwa listy nie może być pusta" }
         val session = sessionPreferences.state.value
+        val serverMode = isServerMode()
         val id = TimeUtil.newUuid()
         val now = TimeUtil.nowUtcIso()
 
@@ -80,11 +86,14 @@ class RoomShoppingRepository(
                 updatedByUserId = session.userId,
                 updatedByDeviceId = session.deviceId,
                 version = 0L,
-                pendingSync = true
+                pendingSync = serverMode
             )
             listDao.upsert(entity)
-            outboxDao.insert(OutboxPlanner.planListUpsert(entity))
+            if (serverMode) {
+                outboxDao.insert(OutboxPlanner.planListUpsert(entity))
+            }
         }
+        if (serverMode) onLocalMutationRecorded()
         return id
     }
 
@@ -92,6 +101,7 @@ class RoomShoppingRepository(
         val cleanName = name.trim()
         if (cleanName.isEmpty()) return
         val session = sessionPreferences.state.value
+        val serverMode = isServerMode()
         val now = TimeUtil.nowUtcIso()
 
         db.withTransaction {
@@ -101,16 +111,20 @@ class RoomShoppingRepository(
                 updatedAt = now,
                 updatedByUserId = session.userId,
                 updatedByDeviceId = session.deviceId,
-                pendingSync = true
+                pendingSync = serverMode
             )
             listDao.upsert(updated)
-            outboxDao.deleteForEntity(listId)
-            outboxDao.insert(OutboxPlanner.planListUpsert(updated))
+            if (serverMode) {
+                outboxDao.deleteForEntity(listId)
+                outboxDao.insert(OutboxPlanner.planListUpsert(updated))
+            }
         }
+        if (serverMode) onLocalMutationRecorded()
     }
 
     override suspend fun deleteList(listId: String) {
         val session = sessionPreferences.state.value
+        val serverMode = isServerMode()
         val now = TimeUtil.nowUtcIso()
 
         db.withTransaction {
@@ -120,14 +134,17 @@ class RoomShoppingRepository(
                 updatedAt = now,
                 updatedByUserId = session.userId,
                 updatedByDeviceId = session.deviceId,
-                pendingSync = true
+                pendingSync = serverMode
             )
-            val pending = outboxDao.getForEntity(listId)
-            val decision = OutboxPlanner.planListDelete(deleted, pending)
             listDao.upsert(deleted)
-            outboxDao.deleteForEntity(listId)
-            decision.mutation?.let { outboxDao.insert(it) }
+            if (serverMode) {
+                val pending = outboxDao.getForEntity(listId)
+                val decision = OutboxPlanner.planListDelete(deleted, pending)
+                outboxDao.deleteForEntity(listId)
+                decision.mutation?.let { outboxDao.insert(it) }
+            }
         }
+        if (serverMode) onLocalMutationRecorded()
     }
 
     override suspend fun addItem(listId: String, name: String, quantity: String?): String {
@@ -135,6 +152,7 @@ class RoomShoppingRepository(
         require(cleanName.isNotEmpty()) { "Nazwa produktu nie może być pusta" }
         val cleanQty = quantity?.trim()?.takeIf { it.isNotEmpty() }
         val session = sessionPreferences.state.value
+        val serverMode = isServerMode()
         val id = TimeUtil.newUuid()
         val now = TimeUtil.nowUtcIso()
 
@@ -150,11 +168,14 @@ class RoomShoppingRepository(
                 updatedByUserId = session.userId,
                 updatedByDeviceId = session.deviceId,
                 version = 0L,
-                pendingSync = true
+                pendingSync = serverMode
             )
             itemDao.upsert(entity)
-            outboxDao.insert(OutboxPlanner.planItemUpsert(entity))
+            if (serverMode) {
+                outboxDao.insert(OutboxPlanner.planItemUpsert(entity))
+            }
         }
+        if (serverMode) onLocalMutationRecorded()
         return id
     }
 
@@ -163,6 +184,7 @@ class RoomShoppingRepository(
         if (cleanName.isEmpty()) return
         val cleanQty = quantity?.trim()?.takeIf { it.isNotEmpty() }
         val session = sessionPreferences.state.value
+        val serverMode = isServerMode()
         val now = TimeUtil.nowUtcIso()
 
         db.withTransaction {
@@ -173,16 +195,20 @@ class RoomShoppingRepository(
                 updatedAt = now,
                 updatedByUserId = session.userId,
                 updatedByDeviceId = session.deviceId,
-                pendingSync = true
+                pendingSync = serverMode
             )
             itemDao.upsert(updated)
-            outboxDao.deleteForEntity(itemId)
-            outboxDao.insert(OutboxPlanner.planItemUpsert(updated))
+            if (serverMode) {
+                outboxDao.deleteForEntity(itemId)
+                outboxDao.insert(OutboxPlanner.planItemUpsert(updated))
+            }
         }
+        if (serverMode) onLocalMutationRecorded()
     }
 
     override suspend fun toggleItemChecked(itemId: String) {
         val session = sessionPreferences.state.value
+        val serverMode = isServerMode()
         val now = TimeUtil.nowUtcIso()
 
         db.withTransaction {
@@ -192,16 +218,20 @@ class RoomShoppingRepository(
                 updatedAt = now,
                 updatedByUserId = session.userId,
                 updatedByDeviceId = session.deviceId,
-                pendingSync = true
+                pendingSync = serverMode
             )
             itemDao.upsert(updated)
-            outboxDao.deleteForEntity(itemId)
-            outboxDao.insert(OutboxPlanner.planItemUpsert(updated))
+            if (serverMode) {
+                outboxDao.deleteForEntity(itemId)
+                outboxDao.insert(OutboxPlanner.planItemUpsert(updated))
+            }
         }
+        if (serverMode) onLocalMutationRecorded()
     }
 
     override suspend fun deleteItem(itemId: String) {
         val session = sessionPreferences.state.value
+        val serverMode = isServerMode()
         val now = TimeUtil.nowUtcIso()
 
         db.withTransaction {
@@ -211,18 +241,22 @@ class RoomShoppingRepository(
                 updatedAt = now,
                 updatedByUserId = session.userId,
                 updatedByDeviceId = session.deviceId,
-                pendingSync = true
+                pendingSync = serverMode
             )
-            val pending = outboxDao.getForEntity(itemId)
-            val decision = OutboxPlanner.planItemDelete(deleted, pending)
             itemDao.upsert(deleted)
-            outboxDao.deleteForEntity(itemId)
-            decision.mutation?.let { outboxDao.insert(it) }
+            if (serverMode) {
+                val pending = outboxDao.getForEntity(itemId)
+                val decision = OutboxPlanner.planItemDelete(deleted, pending)
+                outboxDao.deleteForEntity(itemId)
+                decision.mutation?.let { outboxDao.insert(it) }
+            }
         }
+        if (serverMode) onLocalMutationRecorded()
     }
 
     override suspend fun restoreItem(itemId: String) {
         val session = sessionPreferences.state.value
+        val serverMode = isServerMode()
         val now = TimeUtil.nowUtcIso()
 
         db.withTransaction {
@@ -232,16 +266,20 @@ class RoomShoppingRepository(
                 updatedAt = now,
                 updatedByUserId = session.userId,
                 updatedByDeviceId = session.deviceId,
-                pendingSync = true
+                pendingSync = serverMode
             )
             itemDao.upsert(restored)
-            outboxDao.deleteForEntity(itemId)
-            outboxDao.insert(OutboxPlanner.planItemUpsert(restored))
+            if (serverMode) {
+                outboxDao.deleteForEntity(itemId)
+                outboxDao.insert(OutboxPlanner.planItemUpsert(restored))
+            }
         }
+        if (serverMode) onLocalMutationRecorded()
     }
 
     override suspend fun clearCheckedItems(listId: String): Int {
         val session = sessionPreferences.state.value
+        val serverMode = isServerMode()
         val now = TimeUtil.nowUtcIso()
         var clearedCount = 0
 
@@ -254,16 +292,42 @@ class RoomShoppingRepository(
                     updatedAt = now,
                     updatedByUserId = session.userId,
                     updatedByDeviceId = session.deviceId,
-                    pendingSync = true
+                    pendingSync = serverMode
                 )
-                val pending = outboxDao.getForEntity(item.id)
-                val decision = OutboxPlanner.planItemDelete(deleted, pending)
                 itemDao.upsert(deleted)
-                outboxDao.deleteForEntity(item.id)
-                decision.mutation?.let { outboxDao.insert(it) }
+                if (serverMode) {
+                    val pending = outboxDao.getForEntity(item.id)
+                    val decision = OutboxPlanner.planItemDelete(deleted, pending)
+                    outboxDao.deleteForEntity(item.id)
+                    decision.mutation?.let { outboxDao.insert(it) }
+                }
             }
         }
+        if (serverMode && clearedCount > 0) onLocalMutationRecorded()
         return clearedCount
+    }
+
+    override suspend fun ensureLocalStarterList() {
+        val session = sessionPreferences.state.value
+        db.withTransaction {
+            outboxDao.deleteAll()
+            if (listDao.getAllActive().isEmpty()) {
+                val now = TimeUtil.nowUtcIso()
+                listDao.upsert(
+                    ShoppingListEntity(
+                        id = TimeUtil.newUuid(),
+                        name = "Zakupy codzienne",
+                        sortOrder = 0,
+                        deleted = false,
+                        updatedAt = now,
+                        updatedByUserId = session.userId,
+                        updatedByDeviceId = session.deviceId,
+                        version = 0L,
+                        pendingSync = false
+                    )
+                )
+            }
+        }
     }
 
     override suspend fun seedMockDataIfEmpty() {
@@ -286,6 +350,49 @@ class RoomShoppingRepository(
             listDao.upsertAll(MockDataSeeder.lists())
             itemDao.upsertAll(MockDataSeeder.items())
             syncStateDao.upsert(SyncStateEntity(id = 1, lastSyncedVersion = 21L, lastSyncAt = TimeUtil.nowUtcIso()))
+        }
+    }
+
+    override suspend fun clearAllLocalData() {
+        db.withTransaction {
+            outboxDao.deleteAll()
+            itemDao.deleteAll()
+            listDao.deleteAll()
+            memberDao.deleteAll()
+            syncStateDao.deleteAll()
+        }
+    }
+
+    override suspend fun enqueueLocalDataForServerPush() {
+        val session = sessionPreferences.state.value
+        val now = TimeUtil.nowUtcIso()
+        db.withTransaction {
+            val activeLists = listDao.getAllActive()
+            for (list in activeLists) {
+                val updated = list.copy(
+                    updatedAt = now,
+                    updatedByUserId = session.userId,
+                    updatedByDeviceId = session.deviceId,
+                    version = 0L,
+                    pendingSync = true
+                )
+                listDao.upsert(updated)
+                outboxDao.deleteForEntity(updated.id)
+                outboxDao.insert(OutboxPlanner.planListUpsert(updated))
+            }
+            val activeItems = itemDao.getAllActive()
+            for (item in activeItems) {
+                val updated = item.copy(
+                    updatedAt = now,
+                    updatedByUserId = session.userId,
+                    updatedByDeviceId = session.deviceId,
+                    version = 0L,
+                    pendingSync = true
+                )
+                itemDao.upsert(updated)
+                outboxDao.deleteForEntity(updated.id)
+                outboxDao.insert(OutboxPlanner.planItemUpsert(updated))
+            }
         }
     }
 }

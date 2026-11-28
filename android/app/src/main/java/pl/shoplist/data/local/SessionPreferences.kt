@@ -5,22 +5,33 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+enum class AppMode {
+    UNSELECTED,
+    LOCAL_ONLY,
+    SERVER
+}
+
 data class SessionConfig(
+    val appMode: AppMode = AppMode.UNSELECTED,
     val serverUrl: String = DEFAULT_SERVER_URL,
     val deviceToken: String? = null,
-    val userId: String = MOCK_USER_ID,
-    val deviceId: String = MOCK_DEVICE_ID,
-    val displayName: String = "Ania",
+    val userId: String = LOCAL_USER_ID,
+    val deviceId: String = LOCAL_DEVICE_ID,
+    val displayName: String = "Ja",
     val role: String = "member",
-    val activeListId: String? = null
+    val activeListId: String? = null,
+    val tokenRevoked: Boolean = false
 ) {
     val isAuthenticated: Boolean
-        get() = !deviceToken.isNullOrBlank()
+        get() = appMode == AppMode.SERVER && !deviceToken.isNullOrBlank() && !tokenRevoked
+
+    val isLocalOnly: Boolean
+        get() = appMode == AppMode.LOCAL_ONLY
 
     companion object {
         const val DEFAULT_SERVER_URL = "http://10.0.2.2:8080"
-        const val MOCK_USER_ID = "22222222-2222-4222-8222-222222222222"
-        const val MOCK_DEVICE_ID = "33333333-3333-4333-8333-333333333333"
+        const val LOCAL_USER_ID = "00000000-0000-4000-8000-000000000001"
+        const val LOCAL_DEVICE_ID = "00000000-0000-4000-8000-000000000002"
     }
 }
 
@@ -29,21 +40,41 @@ class SessionPreferences(context: Context) {
     private val _state = MutableStateFlow(load())
     val state: StateFlow<SessionConfig> = _state.asStateFlow()
 
-    private fun load(): SessionConfig = SessionConfig(
-        serverUrl = prefs.getString(KEY_SERVER_URL, SessionConfig.DEFAULT_SERVER_URL)
-            ?: SessionConfig.DEFAULT_SERVER_URL,
-        deviceToken = prefs.getString(KEY_DEVICE_TOKEN, null),
-        userId = prefs.getString(KEY_USER_ID, SessionConfig.MOCK_USER_ID)
-            ?: SessionConfig.MOCK_USER_ID,
-        deviceId = prefs.getString(KEY_DEVICE_ID, SessionConfig.MOCK_DEVICE_ID)
-            ?: SessionConfig.MOCK_DEVICE_ID,
-        displayName = prefs.getString(KEY_DISPLAY_NAME, "Ania") ?: "Ania",
-        role = prefs.getString(KEY_ROLE, "member") ?: "member",
-        activeListId = prefs.getString(KEY_ACTIVE_LIST_ID, null)
-    )
+    private fun load(): SessionConfig {
+        val rawMode = prefs.getString(KEY_APP_MODE, AppMode.UNSELECTED.name)
+        val mode = runCatching { AppMode.valueOf(rawMode ?: AppMode.UNSELECTED.name) }
+            .getOrDefault(AppMode.UNSELECTED)
+        return SessionConfig(
+            appMode = mode,
+            serverUrl = prefs.getString(KEY_SERVER_URL, SessionConfig.DEFAULT_SERVER_URL)
+                ?: SessionConfig.DEFAULT_SERVER_URL,
+            deviceToken = prefs.getString(KEY_DEVICE_TOKEN, null),
+            userId = prefs.getString(KEY_USER_ID, SessionConfig.LOCAL_USER_ID)
+                ?: SessionConfig.LOCAL_USER_ID,
+            deviceId = prefs.getString(KEY_DEVICE_ID, SessionConfig.LOCAL_DEVICE_ID)
+                ?: SessionConfig.LOCAL_DEVICE_ID,
+            displayName = prefs.getString(KEY_DISPLAY_NAME, "Ja") ?: "Ja",
+            role = prefs.getString(KEY_ROLE, "member") ?: "member",
+            activeListId = prefs.getString(KEY_ACTIVE_LIST_ID, null),
+            tokenRevoked = prefs.getBoolean(KEY_TOKEN_REVOKED, false)
+        )
+    }
+
+    fun selectLocalOnlyMode() {
+        prefs.edit()
+            .putString(KEY_APP_MODE, AppMode.LOCAL_ONLY.name)
+            .remove(KEY_DEVICE_TOKEN)
+            .putString(KEY_USER_ID, SessionConfig.LOCAL_USER_ID)
+            .putString(KEY_DEVICE_ID, SessionConfig.LOCAL_DEVICE_ID)
+            .putString(KEY_DISPLAY_NAME, "Ja")
+            .putString(KEY_ROLE, "member")
+            .putBoolean(KEY_TOKEN_REVOKED, false)
+            .apply()
+        _state.value = load()
+    }
 
     fun updateServerUrl(url: String) {
-        val normalized = url.trim().trimEnd('/')
+        val normalized = normalizeServerUrl(url)
         prefs.edit().putString(KEY_SERVER_URL, normalized).apply()
         _state.value = _state.value.copy(serverUrl = normalized)
     }
@@ -61,43 +92,62 @@ class SessionPreferences(context: Context) {
         displayName: String,
         role: String
     ) {
-        val normalized = serverUrl.trim().trimEnd('/')
+        val normalized = normalizeServerUrl(serverUrl)
         prefs.edit()
+            .putString(KEY_APP_MODE, AppMode.SERVER.name)
             .putString(KEY_SERVER_URL, normalized)
             .putString(KEY_DEVICE_TOKEN, deviceToken)
             .putString(KEY_USER_ID, userId)
             .putString(KEY_DEVICE_ID, deviceId)
             .putString(KEY_DISPLAY_NAME, displayName)
             .putString(KEY_ROLE, role)
-            .apply()
-        _state.value = _state.value.copy(
-            serverUrl = normalized,
-            deviceToken = deviceToken,
-            userId = userId,
-            deviceId = deviceId,
-            displayName = displayName,
-            role = role
-        )
-    }
-
-    fun clearAuthSession() {
-        prefs.edit()
-            .remove(KEY_DEVICE_TOKEN)
-            .putString(KEY_USER_ID, SessionConfig.MOCK_USER_ID)
-            .putString(KEY_DEVICE_ID, SessionConfig.MOCK_DEVICE_ID)
-            .putString(KEY_DISPLAY_NAME, "Ania")
-            .putString(KEY_ROLE, "member")
+            .putBoolean(KEY_TOKEN_REVOKED, false)
             .apply()
         _state.value = load()
     }
 
-    private companion object {
-        const val KEY_SERVER_URL = "server_url"
-        const val KEY_DEVICE_TOKEN = "device_token"
-        const val KEY_USER_ID = "user_id"
-        const val KEY_DEVICE_ID = "device_id"
-        const val KEY_DISPLAY_NAME = "display_name"
-        const val KEY_ROLE = "role"
-        const val KEY_ACTIVE_LIST_ID = "active_list_id"
+    fun markTokenRevoked() {
+        prefs.edit()
+            .putBoolean(KEY_TOKEN_REVOKED, true)
+            .remove(KEY_DEVICE_TOKEN)
+            .apply()
+        _state.value = load()
+    }
+
+    fun clearAuthAndSelectMode(mode: AppMode) {
+        prefs.edit()
+            .putString(KEY_APP_MODE, mode.name)
+            .remove(KEY_DEVICE_TOKEN)
+            .putString(KEY_USER_ID, SessionConfig.LOCAL_USER_ID)
+            .putString(KEY_DEVICE_ID, SessionConfig.LOCAL_DEVICE_ID)
+            .putString(KEY_DISPLAY_NAME, "Ja")
+            .putString(KEY_ROLE, "member")
+            .putBoolean(KEY_TOKEN_REVOKED, false)
+            .apply()
+        _state.value = load()
+    }
+
+    companion object {
+        private const val KEY_APP_MODE = "app_mode"
+        private const val KEY_SERVER_URL = "server_url"
+        private const val KEY_DEVICE_TOKEN = "device_token"
+        private const val KEY_USER_ID = "user_id"
+        private const val KEY_DEVICE_ID = "device_id"
+        private const val KEY_DISPLAY_NAME = "display_name"
+        private const val KEY_ROLE = "role"
+        private const val KEY_ACTIVE_LIST_ID = "active_list_id"
+        private const val KEY_TOKEN_REVOKED = "token_revoked"
+
+        fun normalizeServerUrl(raw: String): String {
+            val trimmed = raw.trim().trimEnd('/')
+            if (trimmed.isEmpty()) return ""
+            return if (trimmed.startsWith("http://", ignoreCase = true) ||
+                trimmed.startsWith("https://", ignoreCase = true)
+            ) {
+                trimmed
+            } else {
+                "https://$trimmed"
+            }
+        }
     }
 }

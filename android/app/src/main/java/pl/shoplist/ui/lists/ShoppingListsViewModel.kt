@@ -14,9 +14,19 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import pl.shoplist.data.local.AppMode
 import pl.shoplist.data.local.SessionConfig
 import pl.shoplist.data.local.SessionPreferences
+import pl.shoplist.data.remote.ApiException
+import pl.shoplist.data.remote.AuthRepository
+import pl.shoplist.data.remote.dto.CreateInviteResponse
 import pl.shoplist.data.repository.ShoppingRepository
+import pl.shoplist.data.sync.SyncEngine
+import pl.shoplist.data.sync.SyncResult
+import pl.shoplist.data.sync.SyncScheduler
+import pl.shoplist.data.sync.SyncStatus
+import pl.shoplist.data.sync.WebSocketSyncManager
+import pl.shoplist.data.sync.WsConnectionState
 import pl.shoplist.domain.model.ShoppingItem
 import pl.shoplist.domain.model.ShoppingListSummary
 
@@ -27,6 +37,10 @@ data class ShoppingListsUiState(
     val checkedItems: List<ShoppingItem> = emptyList(),
     val pendingMutationsCount: Int = 0,
     val session: SessionConfig = SessionConfig(),
+    val syncStatus: SyncStatus = SyncStatus.Idle,
+    val wsState: WsConnectionState = WsConnectionState.DISCONNECTED,
+    val lastSyncedVersion: Long = 0L,
+    val lastSyncAt: String? = null,
     val isLoading: Boolean = true
 ) {
     val selectedList: ShoppingListSummary?
@@ -36,12 +50,17 @@ data class ShoppingListsUiState(
 sealed interface ShoppingUiEvent {
     data class ItemDeleted(val itemId: String, val itemName: String) : ShoppingUiEvent
     data class Message(val text: String) : ShoppingUiEvent
+    data class InviteCreated(val invite: CreateInviteResponse) : ShoppingUiEvent
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ShoppingListsViewModel(
     private val repository: ShoppingRepository,
-    private val sessionPreferences: SessionPreferences
+    private val sessionPreferences: SessionPreferences,
+    private val authRepository: AuthRepository,
+    private val syncEngine: SyncEngine,
+    private val syncScheduler: SyncScheduler,
+    private val webSocketSyncManager: WebSocketSyncManager
 ) : ViewModel() {
 
     private val selectedListIdFlow = MutableStateFlow(sessionPreferences.state.value.activeListId)
@@ -62,13 +81,32 @@ class ShoppingListsViewModel(
         if (listId == null) flowOf(emptyList()) else repository.observeItems(listId)
     }
 
+    private val syncMetaFlow = combine(
+        syncEngine.status,
+        webSocketSyncManager.connectionState,
+        syncEngine.observeSyncState()
+    ) { status, wsState, syncEntity ->
+        Triple(status, wsState, syncEntity)
+    }
+
     val uiState: StateFlow<ShoppingListsUiState> = combine(
         listsFlow,
         resolvedSelectedIdFlow,
         itemsForSelectedFlow,
         repository.observePendingMutationCount(),
-        sessionPreferences.state
-    ) { lists, selectedId, items, pendingCount, session ->
+        sessionPreferences.state,
+        syncMetaFlow
+    ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        val lists = values[0] as List<ShoppingListSummary>
+        val selectedId = values[1] as String?
+        @Suppress("UNCHECKED_CAST")
+        val items = values[2] as List<ShoppingItem>
+        val pendingCount = values[3] as Int
+        val session = values[4] as SessionConfig
+        @Suppress("UNCHECKED_CAST")
+        val syncMeta = values[5] as Triple<SyncStatus, WsConnectionState, pl.shoplist.data.local.entity.SyncStateEntity?>
+
         ShoppingListsUiState(
             lists = lists,
             selectedListId = selectedId,
@@ -76,6 +114,10 @@ class ShoppingListsViewModel(
             checkedItems = items.filter { it.checked },
             pendingMutationsCount = pendingCount,
             session = session,
+            syncStatus = syncMeta.first,
+            wsState = syncMeta.second,
+            lastSyncedVersion = syncMeta.third?.lastSyncedVersion ?: 0L,
+            lastSyncAt = syncMeta.third?.lastSyncAt,
             isLoading = false
         )
     }.stateIn(
@@ -83,6 +125,55 @@ class ShoppingListsViewModel(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = ShoppingListsUiState()
     )
+
+    fun chooseLocalOnlyMode() {
+        viewModelScope.launch {
+            sessionPreferences.selectLocalOnlyMode()
+            repository.ensureLocalStarterList()
+            syncEngine.refreshStatusForMode()
+            webSocketSyncManager.onSessionChanged()
+        }
+    }
+
+    fun switchToLocalOnlyMode() {
+        viewModelScope.launch {
+            webSocketSyncManager.disconnect()
+            sessionPreferences.clearAuthAndSelectMode(AppMode.LOCAL_ONLY)
+            repository.ensureLocalStarterList()
+            syncEngine.refreshStatusForMode()
+            _events.emit(ShoppingUiEvent.Message("Przełączono na tryb lokalny (bez serwera)"))
+        }
+    }
+
+    fun syncNow() {
+        viewModelScope.launch {
+            when (val res = syncEngine.syncNow()) {
+                is SyncResult.Success -> {
+                    _events.emit(ShoppingUiEvent.Message("Zsynchronizowano (v${res.version})"))
+                }
+                is SyncResult.RetryableFailure -> {
+                    syncScheduler.enqueueWorkManagerSync()
+                    _events.emit(ShoppingUiEvent.Message(res.message))
+                }
+                is SyncResult.PermanentFailure -> {
+                    _events.emit(ShoppingUiEvent.Message(res.message))
+                }
+            }
+        }
+    }
+
+    fun createInvite() {
+        viewModelScope.launch {
+            try {
+                val res = authRepository.createInvite()
+                _events.emit(ShoppingUiEvent.InviteCreated(res))
+            } catch (e: ApiException) {
+                _events.emit(ShoppingUiEvent.Message("Nie udało się utworzyć zaproszenia: ${e.message}"))
+            } catch (e: Exception) {
+                _events.emit(ShoppingUiEvent.Message("Błąd sieci: ${e.localizedMessage ?: "nieznany"}"))
+            }
+        }
+    }
 
     fun selectList(listId: String) {
         selectedListIdFlow.value = listId
@@ -161,28 +252,31 @@ class ShoppingListsViewModel(
         }
     }
 
-    fun updateServerUrl(url: String) {
-        if (url.isBlank()) return
-        sessionPreferences.updateServerUrl(url)
-        viewModelScope.launch {
-            _events.emit(ShoppingUiEvent.Message("Zapisano adres serwera"))
-        }
-    }
-
-    fun resetMockData() {
+    fun loadSampleLocalData() {
         viewModelScope.launch {
             repository.resetMockData()
-            _events.emit(ShoppingUiEvent.Message("Przywrócono przykładowe dane w Room"))
+            _events.emit(ShoppingUiEvent.Message("Wczytano przykładowe listy do Room"))
         }
     }
 
     class Factory(
         private val repository: ShoppingRepository,
-        private val sessionPreferences: SessionPreferences
+        private val sessionPreferences: SessionPreferences,
+        private val authRepository: AuthRepository,
+        private val syncEngine: SyncEngine,
+        private val syncScheduler: SyncScheduler,
+        private val webSocketSyncManager: WebSocketSyncManager
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return ShoppingListsViewModel(repository, sessionPreferences) as T
+            return ShoppingListsViewModel(
+                repository = repository,
+                sessionPreferences = sessionPreferences,
+                authRepository = authRepository,
+                syncEngine = syncEngine,
+                syncScheduler = syncScheduler,
+                webSocketSyncManager = webSocketSyncManager
+            ) as T
         }
     }
 }

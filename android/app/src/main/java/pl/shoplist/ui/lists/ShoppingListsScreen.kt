@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
@@ -35,6 +36,8 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -50,6 +53,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -71,12 +75,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import pl.shoplist.data.local.AppMode
+import pl.shoplist.data.remote.dto.CreateInviteResponse
+import pl.shoplist.data.sync.SyncStatus
+import pl.shoplist.data.sync.WsConnectionState
 import pl.shoplist.domain.model.ShoppingItem
 import pl.shoplist.domain.model.ShoppingListSummary
 import pl.shoplist.ui.theme.AmberWarning
@@ -84,16 +94,19 @@ import pl.shoplist.ui.theme.AmberWarning
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShoppingListsScreen(
-    viewModel: ShoppingListsViewModel
+    viewModel: ShoppingListsViewModel,
+    onOpenServerAuth: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val clipboard = LocalClipboardManager.current
 
     var showMenu by remember { mutableStateOf(false) }
     var showCreateListDialog by remember { mutableStateOf(false) }
     var showRenameListDialog by remember { mutableStateOf(false) }
     var showDeleteListConfirm by remember { mutableStateOf(false) }
-    var showServerSettingsDialog by remember { mutableStateOf(false) }
+    var showSettingsDialog by remember { mutableStateOf(false) }
+    var createdInviteDialog by remember { mutableStateOf<CreateInviteResponse?>(null) }
     var editingItem by remember { mutableStateOf<ShoppingItem?>(null) }
     var showCheckedSection by rememberSaveable { mutableStateOf(true) }
 
@@ -116,6 +129,9 @@ fun ShoppingListsScreen(
                 is ShoppingUiEvent.Message -> {
                     snackbarHostState.showSnackbar(event.text)
                 }
+                is ShoppingUiEvent.InviteCreated -> {
+                    createdInviteDialog = event.invite
+                }
             }
         }
     }
@@ -135,36 +151,22 @@ fun ShoppingListsScreen(
                             text = "Listy zakupów",
                             style = MaterialTheme.typography.titleLarge
                         )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (state.pendingMutationsCount > 0) AmberWarning
-                                        else MaterialTheme.colorScheme.primary
-                                    )
-                            )
-                            Text(
-                                text = if (state.pendingMutationsCount > 0) {
-                                    "Lokalny Room • do sync: ${state.pendingMutationsCount}"
-                                } else {
-                                    "Lokalny Room • tryb testowy"
-                                },
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        StatusSubtitleRow(state = state)
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showServerSettingsDialog = true }) {
+                    if (state.session.appMode == AppMode.SERVER) {
+                        IconButton(onClick = viewModel::syncNow) {
+                            Icon(
+                                imageVector = Icons.Default.Sync,
+                                contentDescription = "Synchronizuj teraz"
+                            )
+                        }
+                    }
+                    IconButton(onClick = { showSettingsDialog = true }) {
                         Icon(
                             imageVector = Icons.Default.Settings,
-                            contentDescription = "Ustawienia serwera"
+                            contentDescription = "Ustawienia i tryb pracy"
                         )
                     }
                     Box {
@@ -208,14 +210,16 @@ fun ShoppingListsScreen(
                                     }
                                 )
                             }
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text("Resetuj dane testowe") },
-                                onClick = {
-                                    showMenu = false
-                                    viewModel.resetMockData()
-                                }
-                            )
+                            if (state.session.appMode == AppMode.LOCAL_ONLY) {
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text("Wczytaj przykładowe listy") },
+                                    onClick = {
+                                        showMenu = false
+                                        viewModel.loadSampleLocalData()
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -244,6 +248,12 @@ fun ShoppingListsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            if (state.session.appMode == AppMode.SERVER &&
+                (state.session.tokenRevoked || state.syncStatus is SyncStatus.TokenRevoked)
+            ) {
+                TokenRevokedBanner(onReconnect = onOpenServerAuth)
+            }
+
             ListSelectorRow(
                 lists = state.lists,
                 selectedListId = state.selectedList?.id,
@@ -268,6 +278,7 @@ fun ShoppingListsScreen(
                         items(unchecked, key = { it.id }) { item ->
                             ShoppingItemCard(
                                 item = item,
+                                isServerMode = state.session.appMode == AppMode.SERVER,
                                 onToggle = { viewModel.toggleItemChecked(item.id) },
                                 onEdit = { editingItem = item },
                                 onDelete = { viewModel.deleteItem(item) }
@@ -288,6 +299,7 @@ fun ShoppingListsScreen(
                                     AnimatedVisibility(visible = true) {
                                         ShoppingItemCard(
                                             item = item,
+                                            isServerMode = state.session.appMode == AppMode.SERVER,
                                             onToggle = { viewModel.toggleItemChecked(item.id) },
                                             onEdit = { editingItem = item },
                                             onDelete = { viewModel.deleteItem(item) }
@@ -370,15 +382,146 @@ fun ShoppingListsScreen(
         )
     }
 
-    if (showServerSettingsDialog) {
-        ServerConfigPreviewDialog(
-            currentUrl = state.session.serverUrl,
-            onDismiss = { showServerSettingsDialog = false },
-            onSaveUrl = { url ->
-                viewModel.updateServerUrl(url)
-                showServerSettingsDialog = false
+    if (showSettingsDialog) {
+        ModeAndSettingsDialog(
+            state = state,
+            onDismiss = { showSettingsDialog = false },
+            onSyncNow = {
+                showSettingsDialog = false
+                viewModel.syncNow()
+            },
+            onCreateInvite = {
+                showSettingsDialog = false
+                viewModel.createInvite()
+            },
+            onConnectServer = {
+                showSettingsDialog = false
+                onOpenServerAuth()
+            },
+            onSwitchToLocal = {
+                showSettingsDialog = false
+                viewModel.switchToLocalOnlyMode()
             }
         )
+    }
+
+    createdInviteDialog?.let { invite ->
+        AlertDialog(
+            onDismissRequest = { createdInviteDialog = null },
+            title = { Text("Zaproszenie utworzone") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Przekaż token lub link zaproszenia kolejnemu domownikowi (jednorazowe użycie, ważne 24h):",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text(
+                            text = invite.inviteToken,
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = { clipboard.setText(AnnotatedString(invite.inviteToken)) }
+                        ) {
+                            Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Token")
+                        }
+                        OutlinedButton(
+                            onClick = { clipboard.setText(AnnotatedString(invite.inviteUri)) }
+                        ) {
+                            Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Link URI")
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { createdInviteDialog = null }) {
+                    Text("Gotowe")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun StatusSubtitleRow(state: ShoppingListsUiState) {
+    val (dotColor, text) = when {
+        state.session.appMode == AppMode.LOCAL_ONLY ->
+            MaterialTheme.colorScheme.primary to "Tryb lokalny (bez serwera)"
+        state.syncStatus is SyncStatus.TokenRevoked || state.session.tokenRevoked ->
+            MaterialTheme.colorScheme.error to "Token wygasł — zaloguj ponownie"
+        state.syncStatus is SyncStatus.Syncing ->
+            AmberWarning to "Synchronizowanie..."
+        state.pendingMutationsCount > 0 ->
+            AmberWarning to "Do wysłania: ${state.pendingMutationsCount}"
+        state.wsState == WsConnectionState.CONNECTED ->
+            MaterialTheme.colorScheme.primary to "Na żywo • v${state.lastSyncedVersion}"
+        state.wsState == WsConnectionState.CONNECTING ->
+            AmberWarning to "Łączenie na żywo..."
+        state.syncStatus is SyncStatus.Error ->
+            AmberWarning to "Offline • v${state.lastSyncedVersion}"
+        else ->
+            MaterialTheme.colorScheme.primary to "Zsynchronizowano • v${state.lastSyncedVersion}"
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(dotColor)
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun TokenRevokedBanner(onReconnect: () -> Unit) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Default.WarningAmber,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = "Token urządzenia został unieważniony.",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = onReconnect) {
+                Text("Połącz")
+            }
+        }
     }
 }
 
@@ -440,6 +583,7 @@ private fun ListSelectorRow(
 @Composable
 private fun ShoppingItemCard(
     item: ShoppingItem,
+    isServerMode: Boolean,
     onToggle: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
@@ -498,14 +642,14 @@ private fun ShoppingItemCard(
 
                 val metaParts = buildList {
                     if (!item.quantity.isNullOrBlank()) add(item.quantity)
-                    if (!item.authorName.isNullOrBlank()) add(item.authorName)
-                    if (item.pendingSync) add("czeka na sync")
+                    if (isServerMode && !item.authorName.isNullOrBlank()) add(item.authorName)
+                    if (isServerMode && item.pendingSync) add("czeka na sync")
                 }
                 if (metaParts.isNotEmpty()) {
                     Text(
                         text = metaParts.joinToString(" • "),
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (item.pendingSync) {
+                        color = if (isServerMode && item.pendingSync) {
                             AmberWarning
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
@@ -781,40 +925,81 @@ private fun EditItemDialog(
 }
 
 @Composable
-private fun ServerConfigPreviewDialog(
-    currentUrl: String,
+private fun ModeAndSettingsDialog(
+    state: ShoppingListsUiState,
     onDismiss: () -> Unit,
-    onSaveUrl: (String) -> Unit
+    onSyncNow: () -> Unit,
+    onCreateInvite: () -> Unit,
+    onConnectServer: () -> Unit,
+    onSwitchToLocal: () -> Unit
 ) {
-    var url by remember { mutableStateOf(currentUrl) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Konfiguracja serwera") },
+        title = { Text("Tryb pracy i synchronizacja") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "W Etapie 1 aplikacja działa na lokalnym Room z danymi testowymi. Logowanie tokenem zaproszenia i synchronizacja z serwerem zostaną podłączone w Etapie 2.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                OutlinedTextField(
-                    value = url,
-                    onValueChange = { url = it },
-                    label = { Text("Adres serwera (np. http://10.0.2.2:8080)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                if (state.session.appMode == AppMode.LOCAL_ONLY) {
+                    Text(
+                        text = "Aktywny tryb: Lokalny (bez serwera)",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(
+                        text = "Wszystkie listy i produkty zapisywane są wyłącznie lokalnie w bazie Room.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Button(
+                        onClick = onConnectServer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Połącz z własnym serwerem")
+                    }
+                } else {
+                    Text(
+                        text = "Aktywny tryb: Własny serwer",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(
+                        text = "Serwer: ${state.session.serverUrl}\nUżytkownik: ${state.session.displayName} (${state.session.role})\nWersja sync: v${state.lastSyncedVersion}\nWebSocket: ${
+                            when (state.wsState) {
+                                WsConnectionState.CONNECTED -> "połączono"
+                                WsConnectionState.CONNECTING -> "łączenie..."
+                                WsConnectionState.DISCONNECTED -> "rozłączono"
+                            }
+                        }",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (state.syncStatus is SyncStatus.Error) {
+                        Text(
+                            text = "Ostatni błąd: ${state.syncStatus.message}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                    Button(
+                        onClick = onSyncNow,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Synchronizuj teraz")
+                    }
+                    OutlinedButton(
+                        onClick = onCreateInvite,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Utwórz zaproszenie dla domownika")
+                    }
+                    TextButton(
+                        onClick = onSwitchToLocal,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Przełącz na tryb lokalny (bez serwera)")
+                    }
+                }
             }
         },
         confirmButton = {
-            TextButton(
-                onClick = { onSaveUrl(url) },
-                enabled = url.isNotBlank()
-            ) {
-                Text("Zapisz adres")
-            }
-        },
-        dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text("Zamknij")
             }

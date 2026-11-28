@@ -22,6 +22,9 @@ interface ShoppingRepository {
     suspend fun restoreItem(itemId: String)
     suspend fun clearCheckedItems(listId: String): Int
 
+    suspend fun ensureLocalStarterList()
     suspend fun seedMockDataIfEmpty()
     suspend fun resetMockData()
+    suspend fun clearAllLocalData()
+    suspend fun enqueueLocalDataForServerPush()
 }

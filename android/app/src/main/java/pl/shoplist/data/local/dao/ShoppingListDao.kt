@@ -43,6 +43,9 @@ interface ShoppingListDao {
     @Query("SELECT * FROM shopping_lists WHERE id = :listId LIMIT 1")
     suspend fun getById(listId: String): ShoppingListEntity?
 
+    @Query("SELECT * FROM shopping_lists WHERE deleted = 0")
+    suspend fun getAllActive(): List<ShoppingListEntity>
+
     @Query("SELECT COUNT(*) FROM shopping_lists")
     suspend fun countAll(): Int
 
