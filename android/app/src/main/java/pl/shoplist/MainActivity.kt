@@ -4,12 +4,11 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import pl.shoplist.core.InviteLinkParser
 import pl.shoplist.data.local.AppMode
@@ -27,14 +26,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         handleIntent(intent)
 
         val container = (application as ShopListApp).container
 
         setContent {
             ShopListTheme {
-                val session by container.sessionPreferences.state.collectAsStateWithLifecycle()
+                val session by container.sessionPreferences.state.collectAsState()
 
                 val listsViewModel: ShoppingListsViewModel = viewModel(
                     factory = ShoppingListsViewModel.Factory(

@@ -47,7 +47,10 @@ class SyncScheduler(
     private val sessionPreferences: SessionPreferences,
     private val syncEngine: SyncEngine
 ) {
-    private val workManager = WorkManager.getInstance(context.applicationContext)
+    private val appContext = context.applicationContext
+    private val workManager: WorkManager? by lazy {
+        runCatching { WorkManager.getInstance(appContext) }.getOrNull()
+    }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var debounceJob: Job? = null
 
@@ -84,7 +87,7 @@ class SyncScheduler(
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.SECONDS)
             .build()
 
-        workManager.enqueueUniqueWork(
+        workManager?.enqueueUniqueWork(
             SyncWorker.UNIQUE_WORK_NAME,
             ExistingWorkPolicy.REPLACE,
             request

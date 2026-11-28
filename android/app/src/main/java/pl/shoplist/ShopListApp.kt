@@ -25,22 +25,26 @@ import pl.shoplist.data.sync.SyncScheduler
 import pl.shoplist.data.sync.WebSocketSyncManager
 
 class AppContainer(application: Application) {
-    val database: AppDatabase = AppDatabase.create(application)
-    val sessionPreferences: SessionPreferences = SessionPreferences(application)
-    val apiClientFactory: ApiClientFactory = ApiClientFactory(sessionPreferences)
-    val authRepository: AuthRepository = AuthRepository(apiClientFactory, sessionPreferences)
-    val syncEngine: SyncEngine = SyncEngine(database, sessionPreferences, apiClientFactory)
-    val syncScheduler: SyncScheduler = SyncScheduler(application, sessionPreferences, syncEngine)
-    val webSocketSyncManager: WebSocketSyncManager = WebSocketSyncManager(
-        sessionPreferences = sessionPreferences,
-        apiClientFactory = apiClientFactory,
-        syncEngine = syncEngine
-    )
-    val shoppingRepository: ShoppingRepository = RoomShoppingRepository(
-        db = database,
-        sessionPreferences = sessionPreferences,
-        onLocalMutationRecorded = { syncScheduler.scheduleDebouncedSync() }
-    )
+    val database: AppDatabase by lazy { AppDatabase.create(application) }
+    val sessionPreferences: SessionPreferences by lazy { SessionPreferences(application) }
+    val apiClientFactory: ApiClientFactory by lazy { ApiClientFactory(sessionPreferences) }
+    val authRepository: AuthRepository by lazy { AuthRepository(apiClientFactory, sessionPreferences) }
+    val syncEngine: SyncEngine by lazy { SyncEngine(database, sessionPreferences, apiClientFactory) }
+    val syncScheduler: SyncScheduler by lazy { SyncScheduler(application, sessionPreferences, syncEngine) }
+    val webSocketSyncManager: WebSocketSyncManager by lazy {
+        WebSocketSyncManager(
+            sessionPreferences = sessionPreferences,
+            apiClientFactory = apiClientFactory,
+            syncEngine = syncEngine
+        )
+    }
+    val shoppingRepository: ShoppingRepository by lazy {
+        RoomShoppingRepository(
+            db = database,
+            sessionPreferences = sessionPreferences,
+            onLocalMutationRecorded = { syncScheduler.scheduleDebouncedSync() }
+        )
+    }
 }
 
 class ShopListApp : Application() {
@@ -51,20 +55,23 @@ class ShopListApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        CrashHandler.install(this)
         container = AppContainer(this)
 
-        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStart(owner: LifecycleOwner) {
-                if (container.sessionPreferences.state.value.appMode == AppMode.SERVER) {
-                    container.webSocketSyncManager.onForeground()
-                    container.syncScheduler.triggerImmediateSync()
+        runCatching {
+            ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+                override fun onStart(owner: LifecycleOwner) {
+                    if (container.sessionPreferences.state.value.appMode == AppMode.SERVER) {
+                        container.webSocketSyncManager.onForeground()
+                        container.syncScheduler.triggerImmediateSync()
+                    }
                 }
-            }
 
-            override fun onStop(owner: LifecycleOwner) {
-                container.webSocketSyncManager.onBackground()
-            }
-        })
+                override fun onStop(owner: LifecycleOwner) {
+                    container.webSocketSyncManager.onBackground()
+                }
+            })
+        }
 
         registerNetworkObserver()
 
