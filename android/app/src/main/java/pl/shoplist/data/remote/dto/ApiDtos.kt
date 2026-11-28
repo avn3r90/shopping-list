@@ -190,3 +190,26 @@ data class PutFcmTokenResponse(
     @SerializedName("updated_at")
     val updatedAt: String
 )
+
+data class RecipeImportRequest(
+    val url: String
+)
+
+data class RecipeIngredientDto(
+    val qty: Double? = null,
+    val unit: String? = null,
+    val name: String,
+    val note: String? = null,
+    val optional: Boolean = false,
+    val group: String? = null
+)
+
+data class RecipeImportResponse(
+    @SerializedName("source_url")
+    val sourceUrl: String,
+    @SerializedName("source_site")
+    val sourceSite: String,
+    val title: String,
+    val servings: Double? = null,
+    val ingredients: List<RecipeIngredientDto> = emptyList()
+)

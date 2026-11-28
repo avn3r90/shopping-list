@@ -18,6 +18,7 @@ import pl.shoplist.data.local.AppMode
 import pl.shoplist.data.local.SessionPreferences
 import pl.shoplist.data.remote.ApiClientFactory
 import pl.shoplist.data.remote.AuthRepository
+import pl.shoplist.data.recipes.RecipeRepository
 import pl.shoplist.data.repository.RoomShoppingRepository
 import pl.shoplist.data.repository.ShoppingRepository
 import pl.shoplist.data.sync.SyncEngine
@@ -30,6 +31,9 @@ class AppContainer(application: Application) {
     val database: AppDatabase by lazy { AppDatabase.create(application) }
     val sessionPreferences: SessionPreferences by lazy { SessionPreferences(application) }
     val apiClientFactory: ApiClientFactory by lazy { ApiClientFactory(sessionPreferences) }
+    val recipeRepository: RecipeRepository by lazy {
+        RecipeRepository(sessionPreferences, apiClientFactory)
+    }
     val notificationHelper: NotificationHelper by lazy {
         NotificationHelper(application, database.memberDao())
     }

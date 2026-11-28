@@ -179,6 +179,44 @@ class RoomShoppingRepository(
         return id
     }
 
+    override suspend fun addItemsBatch(listId: String, items: List<Pair<String, String?>>): Int {
+        val cleanItems = items.mapNotNull { (rawName, rawQty) ->
+            val cleanName = rawName.trim().take(160)
+            if (cleanName.isEmpty()) null
+            else cleanName to rawQty?.trim()?.takeIf { it.isNotEmpty() }
+        }
+        if (cleanItems.isEmpty()) return 0
+
+        val session = sessionPreferences.state.value
+        val serverMode = isServerMode()
+        val now = TimeUtil.nowUtcIso()
+
+        db.withTransaction {
+            val baseMillis = System.currentTimeMillis()
+            cleanItems.forEachIndexed { idx, (cleanName, cleanQty) ->
+                val entity = ShoppingItemEntity(
+                    id = TimeUtil.newUuid(),
+                    listId = listId,
+                    name = cleanName,
+                    quantity = cleanQty,
+                    checked = false,
+                    deleted = false,
+                    updatedAt = now,
+                    updatedByUserId = session.userId,
+                    updatedByDeviceId = session.deviceId,
+                    version = 0L,
+                    pendingSync = serverMode
+                )
+                itemDao.upsert(entity)
+                if (serverMode) {
+                    outboxDao.insert(OutboxPlanner.planItemUpsert(entity, nowMillis = baseMillis + idx))
+                }
+            }
+        }
+        if (serverMode) onLocalMutationRecorded()
+        return cleanItems.size
+    }
+
     override suspend fun updateItem(itemId: String, name: String, quantity: String?) {
         val cleanName = name.trim()
         if (cleanName.isEmpty()) return

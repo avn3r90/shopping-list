@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Settings
@@ -91,7 +92,8 @@ import pl.shoplist.ui.theme.warningAccentColor
 fun ShoppingListsScreen(
     viewModel: ShoppingListsViewModel,
     onOpenSettings: () -> Unit,
-    onOpenServerAuth: () -> Unit
+    onOpenServerAuth: () -> Unit,
+    onOpenRecipes: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -146,6 +148,12 @@ fun ShoppingListsScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onOpenRecipes) {
+                        Icon(
+                            imageVector = Icons.Default.MenuBook,
+                            contentDescription = "Przepisy (AniaGotuje i Jadłonomia)"
+                        )
+                    }
                     if (state.session.appMode == AppMode.SERVER) {
                         IconButton(onClick = viewModel::syncNow) {
                             Icon(
@@ -171,6 +179,13 @@ fun ShoppingListsScreen(
                             expanded = showMenu,
                             onDismissRequest = { showMenu = false }
                         ) {
+                            DropdownMenuItem(
+                                text = { Text("Szukaj przepisów") },
+                                onClick = {
+                                    showMenu = false
+                                    onOpenRecipes()
+                                }
+                            )
                             DropdownMenuItem(
                                 text = { Text("Nowa lista") },
                                 onClick = {

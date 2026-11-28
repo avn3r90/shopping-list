@@ -16,6 +16,7 @@ interface ShoppingRepository {
     suspend fun deleteList(listId: String)
 
     suspend fun addItem(listId: String, name: String, quantity: String?): String
+    suspend fun addItemsBatch(listId: String, items: List<Pair<String, String?>>): Int
     suspend fun updateItem(itemId: String, name: String, quantity: String?)
     suspend fun toggleItemChecked(itemId: String)
     suspend fun deleteItem(itemId: String)

@@ -18,20 +18,27 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import pl.shoplist.core.InviteLinkParser
 import pl.shoplist.data.local.AppMode
+import pl.shoplist.data.recipes.RecipeUrlValidator
 import pl.shoplist.ui.auth.ServerAuthScreen
 import pl.shoplist.ui.auth.ServerAuthViewModel
 import pl.shoplist.ui.lists.ShoppingListsScreen
 import pl.shoplist.ui.lists.ShoppingListsViewModel
 import pl.shoplist.ui.lists.ShoppingUiEvent
 import pl.shoplist.ui.onboarding.OnboardingModeScreen
+import pl.shoplist.ui.recipes.RecipeDetailScreen
+import pl.shoplist.ui.recipes.RecipeSearchScreen
+import pl.shoplist.ui.recipes.RecipesViewModel
 import pl.shoplist.ui.settings.SettingsScreen
 import pl.shoplist.ui.theme.ShopListTheme
 
 class MainActivity : ComponentActivity() {
 
     private var pendingInviteToken by mutableStateOf<String?>(null)
+    private var pendingSharedRecipeUrl by mutableStateOf<String?>(null)
     private var showServerAuthOverlay by mutableStateOf(false)
     private var showSettingsScreen by mutableStateOf(false)
+    private var showRecipeSearchScreen by mutableStateOf(false)
+    private var showRecipeDetailScreen by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -85,6 +92,12 @@ class MainActivity : ComponentActivity() {
                 )
 
                 val listsState by listsViewModel.uiState.collectAsState()
+                val recipesViewModel: RecipesViewModel = viewModel(
+                    factory = RecipesViewModel.Factory(
+                        recipeRepository = container.recipeRepository,
+                        shoppingRepository = container.shoppingRepository
+                    )
+                )
                 var createdInvite by androidx.compose.runtime.remember {
                     mutableStateOf<pl.shoplist.data.remote.dto.CreateInviteResponse?>(null)
                 }
@@ -107,6 +120,19 @@ class MainActivity : ComponentActivity() {
                     pendingInviteToken?.let { token ->
                         authViewModel.setInviteTokenFromDeepLink(token)
                         showServerAuthOverlay = true
+                    }
+                }
+
+                LaunchedEffect(pendingSharedRecipeUrl, session.appMode) {
+                    val sharedUrl = pendingSharedRecipeUrl
+                    if (sharedUrl != null && session.appMode != AppMode.UNSELECTED) {
+                        pendingSharedRecipeUrl = null
+                        recipesViewModel.openRecipe(
+                            url = sharedUrl,
+                            defaultListId = listsState.selectedList?.id,
+                            openOnIngredientsTab = true
+                        )
+                        showRecipeDetailScreen = true
                     }
                 }
 
@@ -141,6 +167,36 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
+                    showRecipeDetailScreen -> {
+                        RecipeDetailScreen(
+                            viewModel = recipesViewModel,
+                            availableLists = listsState.lists,
+                            onBack = {
+                                showRecipeDetailScreen = false
+                                recipesViewModel.closeRecipeDetail()
+                            },
+                            onAddedAndDone = { count, listName ->
+                                showRecipeDetailScreen = false
+                                showRecipeSearchScreen = false
+                                recipesViewModel.closeRecipeDetail()
+                                android.widget.Toast.makeText(
+                                    this@MainActivity,
+                                    "Dodano $count składników do listy „$listName”",
+                                    android.widget.Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        )
+                    }
+
+                    showRecipeSearchScreen -> {
+                        RecipeSearchScreen(
+                            viewModel = recipesViewModel,
+                            defaultListId = listsState.selectedList?.id,
+                            onBack = { showRecipeSearchScreen = false },
+                            onOpenDetail = { showRecipeDetailScreen = true }
+                        )
+                    }
+
                     showSettingsScreen -> {
                         SettingsScreen(
                             state = listsState,
@@ -171,7 +227,8 @@ class MainActivity : ComponentActivity() {
                         ShoppingListsScreen(
                             viewModel = listsViewModel,
                             onOpenSettings = { showSettingsScreen = true },
-                            onOpenServerAuth = { showServerAuthOverlay = true }
+                            onOpenServerAuth = { showServerAuthOverlay = true },
+                            onOpenRecipes = { showRecipeSearchScreen = true }
                         )
                     }
                 }
@@ -186,7 +243,23 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
-        val data = intent?.data ?: return
+        if (intent == null) return
+        if (intent.action == Intent.ACTION_SEND && intent.type == "text/plain") {
+            val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+            val validated = RecipeUrlValidator.validate(sharedText)
+            if (validated != null) {
+                pendingSharedRecipeUrl = validated.first
+            } else if (sharedText.isNotBlank()) {
+                android.widget.Toast.makeText(
+                    this,
+                    "Obsługiwane są przepisy z aniagotuje.pl oraz jadlonomia.com",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
+            return
+        }
+
+        val data = intent.data ?: return
         if (data.scheme == "shoplist" && data.host == "invite") {
             val token = InviteLinkParser.extractToken(data.toString())
             if (token.isNotBlank()) {

@@ -8,6 +8,8 @@ import pl.shoplist.data.remote.dto.HealthResponse
 import pl.shoplist.data.remote.dto.MeResponse
 import pl.shoplist.data.remote.dto.PutFcmTokenRequest
 import pl.shoplist.data.remote.dto.PutFcmTokenResponse
+import pl.shoplist.data.remote.dto.RecipeImportRequest
+import pl.shoplist.data.remote.dto.RecipeImportResponse
 import pl.shoplist.data.remote.dto.RedeemInviteRequest
 import pl.shoplist.data.remote.dto.RedeemInviteResponse
 import pl.shoplist.data.remote.dto.SyncResponse
@@ -46,4 +48,7 @@ interface ShopListApiService {
 
     @DELETE("api/v1/devices/current/fcm-token")
     suspend fun deleteFcmToken(): Response<Unit>
+
+    @POST("api/v1/recipes/import")
+    suspend fun importRecipe(@Body body: RecipeImportRequest): Response<RecipeImportResponse>
 }
