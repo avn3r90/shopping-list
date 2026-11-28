@@ -19,17 +19,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CleaningServices
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
@@ -55,7 +52,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -78,39 +74,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import pl.shoplist.data.local.AppMode
-import pl.shoplist.data.remote.dto.CreateInviteResponse
 import pl.shoplist.data.sync.SyncStatus
 import pl.shoplist.data.sync.WsConnectionState
 import pl.shoplist.domain.model.ShoppingItem
 import pl.shoplist.domain.model.ShoppingListSummary
-import pl.shoplist.ui.theme.AppTheme
 import pl.shoplist.ui.theme.warningAccentColor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShoppingListsScreen(
     viewModel: ShoppingListsViewModel,
-    onOpenServerAuth: () -> Unit,
-    onRequestNotificationPermission: () -> Unit = {}
+    onOpenSettings: () -> Unit,
+    onOpenServerAuth: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
-    val clipboard = LocalClipboardManager.current
 
     var showMenu by remember { mutableStateOf(false) }
     var showCreateListDialog by remember { mutableStateOf(false) }
     var showRenameListDialog by remember { mutableStateOf(false) }
     var showDeleteListConfirm by remember { mutableStateOf(false) }
-    var showSettingsDialog by remember { mutableStateOf(false) }
-    var createdInviteDialog by remember { mutableStateOf<CreateInviteResponse?>(null) }
     var editingItem by remember { mutableStateOf<ShoppingItem?>(null) }
     var showCheckedSection by rememberSaveable { mutableStateOf(true) }
 
@@ -133,9 +122,7 @@ fun ShoppingListsScreen(
                 is ShoppingUiEvent.Message -> {
                     snackbarHostState.showSnackbar(event.text)
                 }
-                is ShoppingUiEvent.InviteCreated -> {
-                    createdInviteDialog = event.invite
-                }
+                is ShoppingUiEvent.InviteCreated -> Unit
             }
         }
     }
@@ -150,7 +137,7 @@ fun ShoppingListsScreen(
                     titleContentColor = MaterialTheme.colorScheme.onBackground
                 ),
                 title = {
-                    Column {
+                    Column(modifier = Modifier.clickable(onClick = onOpenSettings)) {
                         Text(
                             text = "Listy zakupów",
                             style = MaterialTheme.typography.titleLarge
@@ -167,7 +154,7 @@ fun ShoppingListsScreen(
                             )
                         }
                     }
-                    IconButton(onClick = { showSettingsDialog = true }) {
+                    IconButton(onClick = onOpenSettings) {
                         Icon(
                             imageVector = Icons.Default.Settings,
                             contentDescription = "Ustawienia i tryb pracy"
@@ -217,6 +204,13 @@ fun ShoppingListsScreen(
                             if (state.session.appMode == AppMode.LOCAL_ONLY) {
                                 HorizontalDivider()
                                 DropdownMenuItem(
+                                    text = { Text("Połącz z własnym serwerem") },
+                                    onClick = {
+                                        showMenu = false
+                                        onOpenServerAuth()
+                                    }
+                                )
+                                DropdownMenuItem(
                                     text = { Text("Wczytaj przykładowe listy") },
                                     onClick = {
                                         showMenu = false
@@ -224,6 +218,14 @@ fun ShoppingListsScreen(
                                     }
                                 )
                             }
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text("Ustawienia") },
+                                onClick = {
+                                    showMenu = false
+                                    onOpenSettings()
+                                }
+                            )
                         }
                     }
                 }
@@ -385,83 +387,6 @@ fun ShoppingListsScreen(
             }
         )
     }
-
-    if (showSettingsDialog) {
-        ModeAndSettingsDialog(
-            state = state,
-            hasNotificationPermission = viewModel.hasNotificationPermission(),
-            isFirebaseConfigured = viewModel.isFirebaseConfigured(),
-            onDismiss = { showSettingsDialog = false },
-            onSelectTheme = viewModel::setAppTheme,
-            onRequestNotificationPermission = onRequestNotificationPermission,
-            onTestNotification = {
-                showSettingsDialog = false
-                viewModel.sendTestNotification()
-            },
-            onSyncNow = {
-                showSettingsDialog = false
-                viewModel.syncNow()
-            },
-            onCreateInvite = {
-                showSettingsDialog = false
-                viewModel.createInvite()
-            },
-            onConnectServer = {
-                showSettingsDialog = false
-                onOpenServerAuth()
-            },
-            onSwitchToLocal = {
-                showSettingsDialog = false
-                viewModel.switchToLocalOnlyMode()
-            }
-        )
-    }
-
-    createdInviteDialog?.let { invite ->
-        AlertDialog(
-            onDismissRequest = { createdInviteDialog = null },
-            title = { Text("Zaproszenie utworzone") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "Przekaż token lub link zaproszenia kolejnemu domownikowi (jednorazowe użycie, ważne 24h):",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text(
-                            text = invite.inviteToken,
-                            style = MaterialTheme.typography.labelMedium,
-                            modifier = Modifier.padding(10.dp)
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = { clipboard.setText(AnnotatedString(invite.inviteToken)) }
-                        ) {
-                            Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Token")
-                        }
-                        OutlinedButton(
-                            onClick = { clipboard.setText(AnnotatedString(invite.inviteUri)) }
-                        ) {
-                            Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Link URI")
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { createdInviteDialog = null }) {
-                    Text("Gotowe")
-                }
-            }
-        )
-    }
 }
 
 @Composable
@@ -469,7 +394,7 @@ private fun StatusSubtitleRow(state: ShoppingListsUiState) {
     val warningColor = warningAccentColor()
     val (dotColor, text) = when {
         state.session.appMode == AppMode.LOCAL_ONLY ->
-            MaterialTheme.colorScheme.primary to "Tryb lokalny (bez serwera)"
+            MaterialTheme.colorScheme.primary to "Tryb lokalny • dotknij, aby zmienić"
         state.syncStatus is SyncStatus.TokenRevoked || state.session.tokenRevoked ->
             MaterialTheme.colorScheme.error to "Token wygasł — zaloguj ponownie"
         state.syncStatus is SyncStatus.Syncing ->
@@ -932,142 +857,6 @@ private fun EditItemDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text("Anuluj")
-            }
-        }
-    )
-}
-
-@Composable
-private fun ModeAndSettingsDialog(
-    state: ShoppingListsUiState,
-    hasNotificationPermission: Boolean,
-    isFirebaseConfigured: Boolean,
-    onDismiss: () -> Unit,
-    onSelectTheme: (AppTheme) -> Unit,
-    onRequestNotificationPermission: () -> Unit,
-    onTestNotification: () -> Unit,
-    onSyncNow: () -> Unit,
-    onCreateInvite: () -> Unit,
-    onConnectServer: () -> Unit,
-    onSwitchToLocal: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Ustawienia i wygląd") },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = "Motyw kolorystyczny",
-                    style = MaterialTheme.typography.titleSmall
-                )
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(AppTheme.entries) { theme ->
-                        FilterChip(
-                            selected = theme == state.session.appTheme,
-                            onClick = { onSelectTheme(theme) },
-                            label = { Text(theme.label) }
-                        )
-                    }
-                }
-                HorizontalDivider()
-                Text(
-                    text = "Powiadomienia i FCM",
-                    style = MaterialTheme.typography.titleSmall
-                )
-                val permLabel = if (hasNotificationPermission) "zgoda nadana" else "brak zgody"
-                val fcmLabel = when {
-                    state.session.appMode != AppMode.SERVER -> "aktywne w trybie serwera"
-                    !isFirebaseConfigured -> "brak google-services.json (działa WebSocket)"
-                    state.session.fcmTokenSynced -> "token FCM zarejestrowany"
-                    else -> "oczekuje na rejestrację tokenu"
-                }
-                Text(
-                    text = "Uprawnienia: $permLabel\nPush FCM: $fcmLabel",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (!hasNotificationPermission) {
-                    OutlinedButton(
-                        onClick = onRequestNotificationPermission,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Włącz uprawnienia powiadomień")
-                    }
-                }
-                OutlinedButton(
-                    onClick = onTestNotification,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Wyślij testowe powiadomienie")
-                }
-                HorizontalDivider()
-                if (state.session.appMode == AppMode.LOCAL_ONLY) {
-                    Text(
-                        text = "Aktywny tryb: Lokalny (bez serwera)",
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    Text(
-                        text = "Wszystkie listy i produkty zapisywane są wyłącznie lokalnie w bazie Room.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Button(
-                        onClick = onConnectServer,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Połącz z własnym serwerem")
-                    }
-                } else {
-                    Text(
-                        text = "Aktywny tryb: Własny serwer",
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    Text(
-                        text = "Serwer: ${state.session.serverUrl}\nUżytkownik: ${state.session.displayName} (${state.session.role})\nWersja sync: v${state.lastSyncedVersion}\nWebSocket: ${
-                            when (state.wsState) {
-                                WsConnectionState.CONNECTED -> "połączono"
-                                WsConnectionState.CONNECTING -> "łączenie..."
-                                WsConnectionState.DISCONNECTED -> "rozłączono"
-                            }
-                        }",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (state.syncStatus is SyncStatus.Error) {
-                        Text(
-                            text = "Ostatni błąd: ${state.syncStatus.message}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-                    Button(
-                        onClick = onSyncNow,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Synchronizuj teraz")
-                    }
-                    OutlinedButton(
-                        onClick = onCreateInvite,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Utwórz zaproszenie dla domownika")
-                    }
-                    TextButton(
-                        onClick = onSwitchToLocal,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Przełącz na tryb lokalny (bez serwera)")
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Zamknij")
             }
         }
     )

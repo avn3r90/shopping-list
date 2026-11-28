@@ -22,13 +22,16 @@ import pl.shoplist.ui.auth.ServerAuthScreen
 import pl.shoplist.ui.auth.ServerAuthViewModel
 import pl.shoplist.ui.lists.ShoppingListsScreen
 import pl.shoplist.ui.lists.ShoppingListsViewModel
+import pl.shoplist.ui.lists.ShoppingUiEvent
 import pl.shoplist.ui.onboarding.OnboardingModeScreen
+import pl.shoplist.ui.settings.SettingsScreen
 import pl.shoplist.ui.theme.ShopListTheme
 
 class MainActivity : ComponentActivity() {
 
     private var pendingInviteToken by mutableStateOf<String?>(null)
     private var showServerAuthOverlay by mutableStateOf(false)
+    private var showSettingsScreen by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,6 +84,25 @@ class MainActivity : ComponentActivity() {
                     )
                 )
 
+                val listsState by listsViewModel.uiState.collectAsState()
+                var createdInvite by androidx.compose.runtime.remember {
+                    mutableStateOf<pl.shoplist.data.remote.dto.CreateInviteResponse?>(null)
+                }
+
+                LaunchedEffect(Unit) {
+                    listsViewModel.events.collect { event ->
+                        if (event is ShoppingUiEvent.InviteCreated) {
+                            createdInvite = event.invite
+                        }
+                    }
+                }
+
+                LaunchedEffect(showServerAuthOverlay) {
+                    if (showServerAuthOverlay) {
+                        authViewModel.refreshContext()
+                    }
+                }
+
                 LaunchedEffect(pendingInviteToken) {
                     pendingInviteToken?.let { token ->
                         authViewModel.setInviteTokenFromDeepLink(token)
@@ -98,6 +120,7 @@ class MainActivity : ComponentActivity() {
                             },
                             onConnected = {
                                 showServerAuthOverlay = false
+                                showSettingsScreen = false
                                 pendingInviteToken = null
                             }
                         )
@@ -118,17 +141,37 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    else -> {
-                        ShoppingListsScreen(
-                            viewModel = listsViewModel,
-                            onOpenServerAuth = {
-                                showServerAuthOverlay = true
+                    showSettingsScreen -> {
+                        SettingsScreen(
+                            state = listsState,
+                            hasNotificationPermission = listsViewModel.hasNotificationPermission(),
+                            isFirebaseConfigured = listsViewModel.isFirebaseConfigured(),
+                            createdInvite = createdInvite,
+                            onDismissInviteDialog = { createdInvite = null },
+                            onBack = { showSettingsScreen = false },
+                            onSelectTheme = listsViewModel::setAppTheme,
+                            onConnectServer = { showServerAuthOverlay = true },
+                            onSwitchToLocal = listsViewModel::switchToLocalOnlyMode,
+                            onReopenOnboarding = {
+                                showSettingsScreen = false
+                                listsViewModel.reopenOnboardingWizard()
                             },
+                            onSyncNow = listsViewModel::syncNow,
+                            onCreateInvite = listsViewModel::createInvite,
                             onRequestNotificationPermission = {
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                     notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                 }
-                            }
+                            },
+                            onTestNotification = listsViewModel::sendTestNotification
+                        )
+                    }
+
+                    else -> {
+                        ShoppingListsScreen(
+                            viewModel = listsViewModel,
+                            onOpenSettings = { showSettingsScreen = true },
+                            onOpenServerAuth = { showServerAuthOverlay = true }
                         )
                     }
                 }

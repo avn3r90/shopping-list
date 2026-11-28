@@ -96,6 +96,13 @@ class SessionPreferences(context: Context) {
         _state.value = load()
     }
 
+    fun resetModeToUnselected() {
+        prefs.edit()
+            .putString(KEY_APP_MODE, AppMode.UNSELECTED.name)
+            .apply()
+        _state.value = load()
+    }
+
     fun updateServerUrl(url: String) {
         val normalized = normalizeServerUrl(url)
         prefs.edit().putString(KEY_SERVER_URL, normalized).apply()

@@ -57,6 +57,16 @@ class ServerAuthViewModel(
     )
     val uiState: StateFlow<ServerAuthUiState> = _uiState.asStateFlow()
 
+    fun refreshContext() {
+        val cfg = sessionPreferences.state.value
+        _uiState.update {
+            it.copy(
+                serverUrl = if (it.serverUrl.isBlank()) cfg.serverUrl else it.serverUrl,
+                hasExistingLocalData = cfg.appMode == AppMode.LOCAL_ONLY
+            )
+        }
+    }
+
     fun setInviteTokenFromDeepLink(token: String) {
         val extracted = InviteLinkParser.extractToken(token)
         if (extracted.isNotBlank()) {

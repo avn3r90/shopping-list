@@ -143,6 +143,14 @@ class ShoppingListsViewModel(
         sessionPreferences.setAppTheme(theme)
     }
 
+    fun reopenOnboardingWizard() {
+        viewModelScope.launch {
+            webSocketSyncManager.disconnect()
+            sessionPreferences.resetModeToUnselected()
+            syncEngine.refreshStatusForMode()
+        }
+    }
+
     fun switchToLocalOnlyMode() {
         viewModelScope.launch {
             webSocketSyncManager.disconnect()
