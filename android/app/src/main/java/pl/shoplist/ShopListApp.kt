@@ -82,14 +82,20 @@ class ShopListApp : Application() {
         runCatching {
             ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
                 override fun onStart(owner: LifecycleOwner) {
-                    if (container.sessionPreferences.state.value.appMode == AppMode.SERVER) {
+                    container.syncScheduler.onForeground()
+                    val mode = container.sessionPreferences.state.value.appMode
+                    if (mode == AppMode.SERVER) {
                         container.webSocketSyncManager.onForeground()
-                        container.syncScheduler.triggerImmediateSync()
                         container.fcmTokenManager.syncTokenIfNeeded()
+                    } else if (mode == AppMode.LOCAL_ONLY) {
+                        appScope.launch {
+                            container.shoppingRepository.cleanupExpiredLocalLists()
+                        }
                     }
                 }
 
                 override fun onStop(owner: LifecycleOwner) {
+                    container.syncScheduler.onBackground()
                     container.webSocketSyncManager.onBackground()
                 }
             })
@@ -99,7 +105,7 @@ class ShopListApp : Application() {
 
         appScope.launch {
             if (container.sessionPreferences.state.value.appMode == AppMode.LOCAL_ONLY) {
-                container.shoppingRepository.ensureLocalStarterList()
+                container.shoppingRepository.cleanupExpiredLocalLists()
             }
         }
     }

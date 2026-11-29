@@ -78,6 +78,8 @@ data class ShoppingListDto(
     val name: String,
     @SerializedName("sort_order")
     val sortOrder: Int,
+    @SerializedName("is_private")
+    val isPrivate: Boolean = false,
     val deleted: Boolean,
     @SerializedName("updated_at")
     val updatedAt: String,

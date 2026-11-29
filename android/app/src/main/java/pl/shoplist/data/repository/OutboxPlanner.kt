@@ -11,7 +11,9 @@ import pl.shoplist.data.local.entity.ShoppingListEntity
 data class ListUpsertPayload(
     val name: String,
     @SerializedName("sort_order")
-    val sortOrder: Int
+    val sortOrder: Int,
+    @SerializedName("is_private")
+    val isPrivate: Boolean = false
 )
 
 data class ItemUpsertPayload(
@@ -46,7 +48,13 @@ object OutboxPlanner {
             type = MutationType.LIST_UPSERT,
             entityId = list.id,
             updatedAt = list.updatedAt,
-            payloadJson = gson.toJson(ListUpsertPayload(name = list.name, sortOrder = list.sortOrder)),
+            payloadJson = gson.toJson(
+                ListUpsertPayload(
+                    name = list.name,
+                    sortOrder = list.sortOrder,
+                    isPrivate = list.isPrivate
+                )
+            ),
             createdAt = nowMillis
         )
 

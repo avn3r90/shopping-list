@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,9 +27,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.MenuBook
@@ -37,11 +40,13 @@ import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -52,6 +57,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -83,9 +89,11 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import pl.shoplist.data.recipes.RecipeDetail
 import pl.shoplist.data.recipes.RecipeIngredient
+import pl.shoplist.data.recipes.RecipeMergeConflict
 import pl.shoplist.data.recipes.RecipeScaler
 import pl.shoplist.data.recipes.RecipeSearchResult
 import pl.shoplist.data.recipes.RecipeSite
+import pl.shoplist.domain.model.DEFAULT_SHOPPING_LIST_NAME
 import pl.shoplist.domain.model.ShoppingListSummary
 import kotlin.math.abs
 
@@ -460,11 +468,8 @@ fun RecipeDetailScreen(
             if (recipe != null && state.activeTabIndex == 1) {
                 AddRecipeBottomBar(
                     selectedCount = state.selectedIndices.size,
-                    availableLists = availableLists,
-                    selectedListId = state.targetListId ?: availableLists.firstOrNull()?.id,
                     isAdding = state.isAddingItems,
-                    onSelectList = viewModel::selectTargetList,
-                    onAddClick = { viewModel.addSelectedToList(availableLists) }
+                    onAddClick = { viewModel.requestAddSelected(availableLists) }
                 )
             } else if (recipe != null && state.activeTabIndex == 0) {
                 Surface(
@@ -601,6 +606,27 @@ fun RecipeDetailScreen(
                 viewModel.applyCustomScale(input)
                 showCustomScaleDialog = false
             }
+        )
+    }
+
+    if (state.showTargetListDialog && state.activeRecipe != null) {
+        SelectTargetListDialog(
+            recipeTitle = state.activeRecipe!!.title,
+            availableLists = availableLists,
+            initialSelectedListId = state.targetListId ?: availableLists.firstOrNull()?.id,
+            onDismiss = viewModel::dismissTargetListDialog,
+            onConfirm = viewModel::confirmTargetListChoice
+        )
+    }
+
+    state.pendingMergeState?.let { pending ->
+        MergeIngredientsDialog(
+            listName = pending.targetListName,
+            conflicts = pending.conflicts,
+            onToggleMerge = { id, merge -> viewModel.updateMergeConflictDecision(id, merge = merge) },
+            onQuantityChange = { id, qty -> viewModel.updateMergeConflictDecision(id, mergedQuantity = qty) },
+            onDismiss = viewModel::dismissMergeDialog,
+            onConfirm = viewModel::confirmMergeAndAdd
         )
     }
 }
@@ -845,33 +871,18 @@ private fun IngredientSelectCard(
 @Composable
 private fun AddRecipeBottomBar(
     selectedCount: Int,
-    availableLists: List<ShoppingListSummary>,
-    selectedListId: String?,
     isAdding: Boolean,
-    onSelectList: (String) -> Unit,
     onAddClick: () -> Unit
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 6.dp
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
-            if (availableLists.size > 1) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(availableLists, key = { it.id }) { list ->
-                        FilterChip(
-                            selected = list.id == selectedListId,
-                            onClick = { onSelectList(list.id) },
-                            label = { Text(list.name) }
-                        )
-                    }
-                }
-            }
             Button(
                 onClick = onAddClick,
                 enabled = selectedCount > 0 && !isAdding,
@@ -887,10 +898,284 @@ private fun AddRecipeBottomBar(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                 }
-                Text("Dodaj do listy ($selectedCount)")
+                Text("Dodaj składniki ($selectedCount)")
             }
         }
     }
+}
+
+@Composable
+private fun SelectTargetListDialog(
+    recipeTitle: String,
+    availableLists: List<ShoppingListSummary>,
+    initialSelectedListId: String?,
+    onDismiss: () -> Unit,
+    onConfirm: (RecipeTargetChoice) -> Unit
+) {
+    var createNew by remember { mutableStateOf(false) }
+    var selectedId by remember {
+        mutableStateOf(initialSelectedListId ?: availableLists.firstOrNull()?.id)
+    }
+    var newListName by remember {
+        mutableStateOf(recipeTitle.trim().take(80).ifEmpty { DEFAULT_SHOPPING_LIST_NAME })
+    }
+    var newListPrivate by remember { mutableStateOf(false) }
+
+    val selectedList = availableLists.firstOrNull { it.id == selectedId }
+    val titleText = if (availableLists.size > 1) {
+        "Do której listy dodać składniki?"
+    } else {
+        "Wybierz listę dla przepisu"
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(titleText) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 380.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                availableLists.forEach { list ->
+                    val isSelected = !createNew && list.id == selectedId
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                createNew = false
+                                selectedId = list.id
+                            }
+                            .padding(vertical = 6.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = isSelected,
+                            onClick = {
+                                createNew = false
+                                selectedId = list.id
+                            }
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        if (list.isPrivate) {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = "Lista prywatna",
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = list.name,
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            val countHint = if (list.uncheckedCount > 0) {
+                                "${list.uncheckedCount} do kupienia"
+                            } else {
+                                "brak aktywnych pozycji"
+                            }
+                            Text(
+                                text = countHint,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { createNew = true }
+                        .padding(vertical = 6.dp, horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(
+                        selected = createNew,
+                        onClick = { createNew = true }
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Column {
+                        Text(
+                            text = "Utwórz nową listę z przepisu",
+                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
+                        )
+                        Text(
+                            text = "Nazwa domyślna: ${recipeTitle.trim().take(40)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                if (createNew) {
+                    OutlinedTextField(
+                        value = newListName,
+                        onValueChange = { newListName = it },
+                        label = { Text("Nazwa nowej listy") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp)
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { newListPrivate = !newListPrivate }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = newListPrivate,
+                            onCheckedChange = { newListPrivate = it }
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Lista prywatna (tylko dla mnie)",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = (!createNew && selectedList != null) || (createNew && newListName.isNotBlank()),
+                onClick = {
+                    onConfirm(
+                        RecipeTargetChoice(
+                            existingListId = selectedList?.id,
+                            existingListName = selectedList?.name,
+                            createNewList = createNew,
+                            newListName = newListName,
+                            newListPrivate = newListPrivate
+                        )
+                    )
+                }
+            ) {
+                Text(if (createNew) "Utwórz i dodaj" else "Dalej")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Anuluj")
+            }
+        }
+    )
+}
+
+@Composable
+private fun MergeIngredientsDialog(
+    listName: String,
+    conflicts: List<RecipeMergeConflict>,
+    onToggleMerge: (conflictId: String, merge: Boolean) -> Unit,
+    onQuantityChange: (conflictId: String, quantity: String) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Pasujące składniki") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Na liście „$listName” wykryto podobne składniki. Wybierz, czy je scalić i jaką ilość wpisać:",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                conflicts.forEach { conflict ->
+                    Card(
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            val existingLabel = if (conflict.existingItemId != null) {
+                                "Na liście: ${conflict.existingName}"
+                            } else {
+                                "Już w przepisie: ${conflict.existingName}"
+                            }
+                            val existingQtyText = conflict.existingQuantity?.let { " ($it)" } ?: " (brak ilości)"
+                            Text(
+                                text = existingLabel + existingQtyText,
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                            val incomingQtyText = conflict.incomingQuantity?.let { " ($it)" } ?: " (brak ilości)"
+                            Text(
+                                text = "Dopisywane: ${conflict.incomingName}$incomingQtyText",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onToggleMerge(conflict.conflictId, !conflict.merge) },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(
+                                    checked = conflict.merge,
+                                    onCheckedChange = { onToggleMerge(conflict.conflictId, it) }
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Scal w jedną pozycję",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
+                            if (conflict.merge) {
+                                OutlinedTextField(
+                                    value = conflict.mergedQuantity,
+                                    onValueChange = { onQuantityChange(conflict.conflictId, it) },
+                                    label = { Text("Ilość po scaleniu") },
+                                    placeholder = { Text("np. 2 puszki") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            } else {
+                                Text(
+                                    text = "Zostanie dodane osobno jako „${conflict.incomingName}”.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onConfirm) {
+                Text("Zatwierdź i dodaj")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Anuluj")
+            }
+        }
+    )
 }
 
 @Composable

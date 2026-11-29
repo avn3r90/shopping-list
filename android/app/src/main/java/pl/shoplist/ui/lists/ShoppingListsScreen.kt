@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
@@ -55,6 +56,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -73,10 +75,13 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -84,6 +89,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -231,13 +237,15 @@ fun ShoppingListsScreen(
                                         viewModel.clearCheckedItems()
                                     }
                                 )
-                                DropdownMenuItem(
-                                    text = { Text("Usuń tę listę") },
-                                    onClick = {
-                                        showMenu = false
-                                        showDeleteListConfirm = true
-                                    }
-                                )
+                                if (state.selectedList?.isDefaultList != true) {
+                                    DropdownMenuItem(
+                                        text = { Text("Usuń tę listę") },
+                                        onClick = {
+                                            showMenu = false
+                                            showDeleteListConfirm = true
+                                        }
+                                    )
+                                }
                             }
                             if (state.session.appMode == AppMode.LOCAL_ONLY) {
                                 HorizontalDivider()
@@ -452,9 +460,11 @@ fun ShoppingListsScreen(
             label = "Nazwa listy",
             initialValue = "",
             confirmLabel = "Utwórz",
+            checkboxLabel = "Lista prywatna (tylko dla mnie)",
+            checkboxSubtitle = "Widoczna wyłącznie na Twoim koncie",
             onDismiss = { showCreateListDialog = false },
-            onConfirm = { name ->
-                viewModel.createList(name)
+            onConfirm = { name, isPrivate ->
+                viewModel.createList(name, isPrivate)
                 showCreateListDialog = false
             }
         )
@@ -467,7 +477,7 @@ fun ShoppingListsScreen(
             initialValue = state.selectedList?.name.orEmpty(),
             confirmLabel = "Zapisz",
             onDismiss = { showRenameListDialog = false },
-            onConfirm = { name ->
+            onConfirm = { name, _ ->
                 viewModel.renameCurrentList(name)
                 showRenameListDialog = false
             }
@@ -585,6 +595,7 @@ private fun TokenRevokedBanner(onReconnect: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ListSelectorRow(
     lists: List<ShoppingListSummary>,
@@ -600,6 +611,7 @@ private fun ListSelectorRow(
     ) {
         items(lists, key = { it.id }) { list ->
             val selected = list.id == selectedListId
+            val completed = list.isCompleted
             val label = if (list.uncheckedCount > 0) {
                 "${list.name} (${list.uncheckedCount})"
             } else {
@@ -608,11 +620,27 @@ private fun ListSelectorRow(
             FilterChip(
                 selected = selected,
                 onClick = { onSelectList(list.id) },
+                leadingIcon = if (list.isPrivate) {
+                    {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = "Lista prywatna",
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                } else null,
+                modifier = Modifier.animateItemPlacement(
+                    spring(
+                        dampingRatio = Spring.DampingRatioLowBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ),
                 label = {
                     Text(
                         text = label,
                         fontSize = 16.sp,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        textDecoration = if (completed) TextDecoration.LineThrough else TextDecoration.None,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -621,7 +649,11 @@ private fun ListSelectorRow(
                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                     selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    labelColor = if (completed) {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
                 )
             )
         }
@@ -648,6 +680,7 @@ private fun ListSelectorRow(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ShoppingItemCard(
     item: ShoppingItem,
@@ -659,12 +692,34 @@ private fun ShoppingItemCard(
     onDelete: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
+    val currentOnToggle by rememberUpdatedState(onToggle)
     val entranceScale = remember { Animatable(if (highlightIndex != null) 0.88f else 1f) }
     val entranceAlpha = remember { Animatable(if (highlightIndex != null) 0f else 1f) }
     val glowAlpha = remember { Animatable(if (highlightIndex != null) 1f else 0f) }
     val exitShift = remember { Animatable(0f) }
     val exitAlpha = remember { Animatable(1f) }
     var isDeleting by remember { mutableStateOf(false) }
+
+    val dismissState = rememberSwipeToDismissBoxState(
+        confirmValueChange = { target ->
+            if (target == SwipeToDismissBoxValue.StartToEnd || target == SwipeToDismissBoxValue.EndToStart) {
+                if (!isDeleting) {
+                    currentOnToggle()
+                    true
+                } else {
+                    false
+                }
+            } else {
+                false
+            }
+        }
+    )
+
+    LaunchedEffect(item.id, item.checked) {
+        if (dismissState.currentValue != SwipeToDismissBoxValue.Settled) {
+            dismissState.snapTo(SwipeToDismissBoxValue.Settled)
+        }
+    }
 
     LaunchedEffect(highlightIndex) {
         if (highlightIndex != null) {
@@ -705,7 +760,8 @@ private fun ShoppingItemCard(
         label = "checkIconScale"
     )
 
-    Card(
+    SwipeToDismissBox(
+        state = dismissState,
         modifier = modifier
             .fillMaxWidth()
             .animateContentSize()
@@ -714,14 +770,68 @@ private fun ShoppingItemCard(
                 scaleY = entranceScale.value
                 alpha = entranceAlpha.value * exitAlpha.value
                 translationX = exitShift.value
+            },
+        enableDismissFromStartToEnd = !isDeleting,
+        enableDismissFromEndToStart = !isDeleting,
+        backgroundContent = {
+            val direction = dismissState.dismissDirection
+            if (direction != SwipeToDismissBoxValue.Settled) {
+                val bgColor = if (item.checked) {
+                    MaterialTheme.colorScheme.secondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.primaryContainer
+                }
+                val fgColor = if (item.checked) {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                }
+                val alignment = if (direction == SwipeToDismissBoxValue.StartToEnd) {
+                    Alignment.CenterStart
+                } else {
+                    Alignment.CenterEnd
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(bgColor)
+                        .padding(horizontal = 20.dp),
+                    contentAlignment = alignment
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (item.checked) {
+                                Icons.Default.RadioButtonUnchecked
+                            } else {
+                                Icons.Default.CheckCircle
+                            },
+                            contentDescription = null,
+                            tint = fgColor
+                        )
+                        Text(
+                            text = if (item.checked) "Przywróć" else "Kupione",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = fgColor
+                        )
+                    }
+                }
             }
-            .clickable(enabled = !isDeleting, onClick = onToggle),
-        shape = RoundedCornerShape(14.dp),
-        border = if (glowAlpha.value > 0.02f) {
-            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = glowAlpha.value))
-        } else null,
-        colors = CardDefaults.cardColors(containerColor = containerColor)
+        }
     ) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = !isDeleting, onClick = onToggle),
+            shape = RoundedCornerShape(14.dp),
+            border = if (glowAlpha.value > 0.02f) {
+                BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = glowAlpha.value))
+            } else null,
+            colors = CardDefaults.cardColors(containerColor = containerColor)
+        ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -822,6 +932,7 @@ private fun ShoppingItemCard(
                 )
             }
         }
+    }
     }
 }
 
@@ -995,25 +1106,59 @@ private fun TextInputDialog(
     label: String,
     initialValue: String,
     confirmLabel: String,
+    checkboxLabel: String? = null,
+    checkboxSubtitle: String? = null,
+    initialChecked: Boolean = false,
     onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
+    onConfirm: (String, Boolean) -> Unit
 ) {
     var value by remember { mutableStateOf(initialValue) }
+    var checked by remember { mutableStateOf(initialChecked) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
-                value = value,
-                onValueChange = { value = it },
-                label = { Text(label) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = { value = it },
+                    label = { Text(label) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (checkboxLabel != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { checked = !checked }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = checked,
+                            onCheckedChange = { checked = it }
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Column {
+                            Text(
+                                text = checkboxLabel,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            if (checkboxSubtitle != null) {
+                                Text(
+                                    text = checkboxSubtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         },
         confirmButton = {
             TextButton(
-                onClick = { onConfirm(value) },
+                onClick = { onConfirm(value, checked) },
                 enabled = value.isNotBlank()
             ) {
                 Text(confirmLabel)

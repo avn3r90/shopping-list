@@ -11,7 +11,7 @@ interface ShoppingRepository {
     fun observePendingMutationCount(): Flow<Int>
     fun observeMembers(): Flow<List<Member>>
 
-    suspend fun createList(name: String): String
+    suspend fun createList(name: String, isPrivate: Boolean = false): String
     suspend fun renameList(listId: String, name: String)
     suspend fun deleteList(listId: String)
 
@@ -23,7 +23,9 @@ interface ShoppingRepository {
     suspend fun restoreItem(itemId: String)
     suspend fun clearCheckedItems(listId: String): Int
 
+    suspend fun getUncheckedItems(listId: String): List<ShoppingItem>
     suspend fun ensureLocalStarterList()
+    suspend fun cleanupExpiredLocalLists(nowMillis: Long = System.currentTimeMillis()): Int
     suspend fun seedMockDataIfEmpty()
     suspend fun resetMockData()
     suspend fun clearAllLocalData()

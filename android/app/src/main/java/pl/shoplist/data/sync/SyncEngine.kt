@@ -84,7 +84,7 @@ class SyncEngine(
         }
     }
 
-    suspend fun syncNow(): SyncResult = syncMutex.withLock {
+    suspend fun syncNow(silent: Boolean = false): SyncResult = syncMutex.withLock {
         val cfg = sessionPreferences.state.value
         if (cfg.appMode != AppMode.SERVER) {
             _status.value = SyncStatus.LocalOnly
@@ -95,7 +95,9 @@ class SyncEngine(
             return SyncResult.PermanentFailure("Brak ważnego tokenu urządzenia")
         }
 
-        _status.value = SyncStatus.Syncing
+        if (!silent) {
+            _status.value = SyncStatus.Syncing
+        }
         return try {
             val api = apiClientFactory.serviceFor(cfg.serverUrl)
             pushOutbox(api)
@@ -308,6 +310,7 @@ private fun ShoppingListDto.toEntity(pendingSync: Boolean): ShoppingListEntity =
         id = id,
         name = name,
         sortOrder = sortOrder,
+        isPrivate = isPrivate,
         deleted = deleted,
         updatedAt = updatedAt,
         updatedByUserId = updatedByUserId,

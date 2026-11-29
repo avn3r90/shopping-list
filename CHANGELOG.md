@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.0.9
+- Ukończone listy zakupów przekreślają się i przesuwają na prawą stronę paska.
+- Stała domyślna lista „Zakupy” oraz automatyczne czyszczenie pustych i wykreślonych list po 3 godzinach.
+- Możliwość tworzenia list prywatnych, widocznych wyłącznie dla twórcy.
+- Wybór listy lub utworzenie nowej z nazwy przepisu oraz scalanie nakładających się składników.
+- Szybkie odhaczanie produktów gestem przesunięcia w lewo lub w prawo oraz odświeżanie listy na bieżąco podczas zakupów.
+
 ## v0.0.6
 - Czytelniejsze i większe czcionki produktów oraz ilości na liście zakupów.
 - Zdjęcia dań przy wyszukiwaniu przepisów i wyraźne rozróżnienie kolorystyczne źródeł (AniaGotuje, Jadłonomia).

@@ -598,13 +598,28 @@ Pobiera publiczny przepis z `jadlonomia.com` lub `aniagotuje.pl`, parsuje go po 
 
 #### `POST /lists/{id}/items:from-recipe`
 
-Dodaje składniki z zaimportowanego (i ewentualnie przefiltrowanego na kliencie) przepisu do wskazanej listy zakupów z zastosowaniem współczynnika skali `scale`. Endpoint gwarantuje idempotencję przez opcjonalne (zalecane) `mutation_id` oraz generuje pozycje atomowo w jednej transakcji serwera.
+Dodaje składniki z zaimportowanego (i ewentualnie przefiltrowanego/scalonego na kliencie) przepisu do wskazanej listy zakupów z zastosowaniem współczynnika skali `scale`. Endpoint gwarantuje idempotencję przez opcjonalne (zalecane) `mutation_id` oraz wykonuje utworzenie listy (opcjonalnie), dodanie nowych pozycji i scalenie z istniejącymi pozycjami atomowo w jednej transakcji serwera.
+
+**Przepływ UI po stronie klienta (wybór listy i nakładające się składniki)**:
+1. **Wybór listy docelowej**:
+   - Jeśli użytkownik ma **więcej niż 1 aktywną listę** (współdzieloną lub prywatną), klient przed wysłaniem żądania **pyta użytkownika**, do której istniejącej listy dodać składniki, albo czy utworzyć **nową listę o nazwie przepisu** (`recipe.title`).
+   - Przy tylko 1 aktywnej liście (np. domyślnej `"Zakupy"`) klient również może zaproponować opcję utworzenia nowej listy o nazwie przepisu obok dodania do bieżącej listy.
+   - Gdy użytkownik wybierze nową listę, klient generuje nowe UUID dla `{id}` w ścieżce i dołącza opcjonalny obiekt `create_list` w ciele żądania.
+2. **Nakładające się składniki (np. `"Puszka fasoli"` i `"Fasola"`)**:
+   - Przed wysłaniem żądania klient porównuje składniki z przepisu (po normalizacji nazw, m.in. odcięciu słów typu `puszka`, `słoik`, `opakowanie`, `szklanka` i sprowadzeniu do wspólnego rdzenia):
+     - z istniejącymi, niezaznaczonymi pozycjami (`deleted: false`, `checked: false`) na wybranej liście docelowej, oraz
+     - pomiędzy sobą w obrębie tego samego przepisu (np. różne sekcje `group`).
+   - Dla każdej wykrytej pary nakładających się składników klient **pyta użytkownika**:
+     1. **Czy scalić** pozycję (zamiast dodawać drugą osobną)?
+     2. Jeśli tak — **jaką docelową ilość (`quantity`) wpisać** (oraz ewentualnie jaką nazwę `name` zachować).
+   - Pozycje scalone z istniejącymi pozycjami na liście trafiają do tablicy `merges` (z pominięciem ich w `recipe.ingredients`), natomiast pozycje scalone wewnątrz samego przepisu mogą użyć opcjonalnego pola `quantity_override` w `recipe.ingredients[]`.
 
 **Request**
 ```json
 {
   "mutation_id": "e1111111-1111-4111-8111-111111111111",
   "scale": 1.5,
+  "create_list": null,
   "recipe": {
     "title": "Kremowa zupa z pieczonej dyni",
     "servings": 4,
@@ -631,25 +646,69 @@ Dodaje składniki z zaimportowanego (i ewentualnie przefiltrowanego na kliencie)
         "name": "sól i świeżo mielony pieprz",
         "note": "do smaku",
         "optional": false,
-        "group": "Zupa"
+        "group": "Zupa",
+        "quantity_override": null
       }
     ]
-  }
+  },
+  "merges": [
+    {
+      "existing_item_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "name": "Fasola",
+      "quantity": "1 puszka + 200 g",
+      "checked": false,
+      "updated_at": "2026-11-29T08:15:00.000Z"
+    }
+  ]
 }
 ```
 
-**Reguły transformacji po stronie serwera**:
+**Wariant utworzenia nowej listy o nazwie przepisu** (`create_list != null`):
+```json
+{
+  "mutation_id": "e2222222-2222-4222-8222-222222222222",
+  "scale": 1.0,
+  "create_list": {
+    "name": "Kremowa zupa z pieczonej dyni",
+    "sort_order": 1,
+    "is_private": false
+  },
+  "recipe": {
+    "title": "Kremowa zupa z pieczonej dyni",
+    "servings": 4,
+    "ingredients": [
+      {
+        "qty": 1,
+        "unit": "kg",
+        "name": "dynia hokkaido",
+        "note": "pokrojona w kostkę",
+        "optional": false,
+        "group": "Zupa"
+      }
+    ]
+  },
+  "merges": []
+}
+```
+
+**Reguły po stronie serwera**:
+- `create_list` (opcjonalne): jeśli podane i lista `{id}` jeszcze nie istnieje, serwer tworzy ją w tej samej transakcji (odmawia kodem `VALIDATION_ERROR`, jeśli `create_list.name` jest puste; jeśli lista `{id}` już istnieje, zwraca `409 LIST_ALREADY_EXISTS` przy braku pasującego `mutation_id`). Nowa lista podlega standardowej regule 3-godzinnego wygasania po wykreśleniu wszystkich pozycji. W odpowiedzi pole `created_list` zawiera utworzony obiekt `ShoppingList` (lub `null`, gdy dodawano do istniejącej listy).
 - `scale` musi być `> 0` (np. zakres `0.05` – `100`).
-- Jeśli `qty != null`: `scaled = qty * scale`, formatowane czytelnie jako tekst do pola `quantity` (np. `1.5 kg`, `600 ml`; wartości całkowite bez `.0`).
-- Jeśli `qty == null`: `quantity` przyjmuje `note` (np. `"do smaku"`) lub `null`, jeśli `note == null`.
-- Jeśli `note != null` i `qty != null`: nazwa lub uwaga jest zachowana czytelnie (np. `name` bez zmian, albo w `quantity` / nawiasie — szczegóły w [Otwartych pytaniach](#7-otwarte-pytania)).
-- Wszystkie utworzone pozycje dostają `updated_by_user_id` i `updated_by_device_id` z bieżącego tokenu oraz kolejne numery `version` (lub wspólną wersję transakcji / monotonicznie rosnące). Serwer wysyła sygnał zmiany do innych urządzeń (z pominięciem `device_id` autora).
+- Dla każdego elementu `recipe.ingredients[]`:
+  - Jeśli podano niepuste `quantity_override` (np. po scaleniu składników wewnątrz przepisu przez użytkownika): `quantity = quantity_override`.
+  - W przeciwnym razie, jeśli `qty != null`: `scaled = qty * scale`, formatowane czytelnie jako tekst do pola `quantity` (np. `1.5 kg`, `600 ml`; wartości całkowite bez `.0`).
+  - Jeśli `qty == null`: `quantity` przyjmuje `note` (np. `"do smaku"`) lub `null`, jeśli `note == null`.
+- Dla każdego elementu `merges[]`:
+  - Serwer aktualizuje istniejącą pozycję `existing_item_id` na liście `{id}` zgodnie z regułą **LWW** (porównanie `merges[].updated_at` z `current.updated_at` pozycji na serwerze).
+  - Jeśli pozycja na serwerze ma nowszy `updated_at`, wynik dla tego scalenia ma status `"conflict_lost"` i zwraca aktualny rekord serwera; jeśli lista lub pozycja została usunięta, status `"rejected"` (`NOT_FOUND` / `LIST_DELETED`).
+- Wszystkie utworzone i scalone pozycje (oraz ewentualna nowa lista) dostają `updated_by_user_id` i `updated_by_device_id` z bieżącego tokenu oraz monotonicznie rosnące numery `version`. Serwer wysyła sygnał zmiany do innych urządzeń (z pominięciem `device_id` autora).
 
 **Response `201 Created`** *(lub `200 OK` przy idempotentnym powtórzeniu tego samego `mutation_id`)*
 ```json
 {
   "list_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-  "current_version": 47,
+  "current_version": 48,
+  "created_list": null,
   "created_items": [
     {
       "id": "f1111111-1111-4111-8111-111111111111",
@@ -686,6 +745,25 @@ Dodaje składniki z zaimportowanego (i ewentualnie przefiltrowanego na kliencie)
       "updated_by_user_id": "22222222-2222-4222-8222-222222222222",
       "updated_by_device_id": "33333333-3333-4333-8333-333333333333",
       "version": 47
+    }
+  ],
+  "merge_results": [
+    {
+      "existing_item_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "status": "applied",
+      "version": 48,
+      "record": {
+        "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "list_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "Fasola",
+        "quantity": "1 puszka + 200 g",
+        "checked": false,
+        "deleted": false,
+        "updated_at": "2026-11-29T08:15:00.000Z",
+        "updated_by_user_id": "22222222-2222-4222-8222-222222222222",
+        "updated_by_device_id": "33333333-3333-4333-8333-333333333333",
+        "version": 48
+      }
     }
   ]
 }
@@ -910,6 +988,7 @@ Wszystkie błędy HTTP zwracają jednolitą strukturę JSON:
 | `403` | `USER_DISABLED` | Konto użytkownika zostało zablokowane. |
 | `404` | `NOT_FOUND` | Zasób (np. lista, zaproszenie, urządzenie) nie istnieje. |
 | `409` | `LIST_DELETED` | Próba dodania/zmiany pozycji na liście, która ma `deleted: true` (w `from-recipe` lub w `results[].error` w `POST /changes`). |
+| `409` | `LIST_ALREADY_EXISTS` | Próba użycia `create_list` w `:from-recipe` dla `{id}` listy, która już istnieje na serwerze. |
 | `410` | `SYNC_RESET_REQUIRED` | Parametr `since` w `GET /sync` jest starszy niż najstarsza dostępna historia na serwerze; wymagany pełny re-sync od `since=0`. |
 | `422` | `UNSUPPORTED_RECIPE_SOURCE` | Domena URL nie należy do obsługiwanych źródeł (`jadlonomia.com`, `aniagotuje.pl`). |
 | `422` | `RECIPE_PARSE_FAILED` | Strona została pobrana, ale nie udało się wyodrębnić struktury przepisu (zmiana HTML źródła lub link nie jest przepisem). |
@@ -939,8 +1018,8 @@ Zamiast przyjmować arbitralne założenia przed pisaniem kodu, poniżej lista d
 5. **LWW na poziomie całej pozycji vs per-pole (np. ilość vs zaznaczenie):**  
    Jeśli Ania offline zmieni ilość `mleko` z `1 l` na `2 l`, a Tomek równocześnie odznaczy `mleko` jako kupione, LWW na poziomie całej pozycji spowoduje, że wygrywająca operacja nadpisze drugą zmianę. Czy na ten etap wystarczy LWW na poziomie całej pozycji (zgodnie z wymaganiem), czy rozważać w przyszłości rozbicie np. `checked_updated_at`?
 
-6. **Dodawanie z przepisu (`:from-recipe`) — scalanie duplikatów i zakresy ilości:**  
-   - Czy `POST /lists/{id}/items:from-recipe` ma zawsze tworzyć nowe pozycje na liście, czy próbować łączyć istniejące niezaznaczone pozycje o tej samej nazwie (np. `2 jajka` + `3 jajka` -> `5 jajek`)?  
+6. **Dodawanie z przepisu (`:from-recipe`) — wybór listy, scalanie duplikatów i zakresy ilości:**  
+   - *(Rozstrzygnięte)* Gdy aktywna jest więcej niż 1 lista, klient pyta użytkownika, do której listy dodać składniki lub czy utworzyć nową listę o nazwie przepisu (`create_list`). Przy nakładających się składnikach (np. `"Puszka Fasoli"` i `"Fasola"`) klient pyta, czy scalić pozycję oraz jaką docelową ilość wpisać (`merges[]` / `quantity_override`).
    - Jak traktować zakresy ilościowe spotykane na blogach (np. `2–3 ząbki czosnku` albo `1–2 łyżki`)? W obecnej specyfikacji trafiają np. jako `qty: 2, note: "2–3 ząbki"` lub `qty: null`; alternatywą jest dodanie opcjonalnego pola `qty_max`.  
    - Czy uwagi ze składników (`note`, np. `"przesiana"`, `"do smaku"`) mają przy dodawaniu na listę trafiać do nazwy (`"mąka pszenna (przesiana)"`), do pola `quantity`, czy być pomijane/konfigurowalne?
 

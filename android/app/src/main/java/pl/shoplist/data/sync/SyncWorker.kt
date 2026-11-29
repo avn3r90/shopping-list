@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import pl.shoplist.ShopListApp
 import pl.shoplist.data.local.AppMode
@@ -53,13 +54,41 @@ class SyncScheduler(
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var debounceJob: Job? = null
+    private var foregroundPollingJob: Job? = null
+
+    @Volatile
+    private var isForeground = false
+
+    fun onForeground() {
+        isForeground = true
+        if (sessionPreferences.state.value.appMode == AppMode.SERVER) {
+            triggerImmediateSync()
+        }
+        if (foregroundPollingJob?.isActive == true) return
+        foregroundPollingJob = scope.launch {
+            while (isActive && isForeground) {
+                delay(FOREGROUND_POLL_INTERVAL_MS)
+                if (!isForeground) break
+                val cfg = sessionPreferences.state.value
+                if (cfg.appMode == AppMode.SERVER && !cfg.tokenRevoked && !cfg.deviceToken.isNullOrBlank()) {
+                    syncEngine.syncNow(silent = true)
+                }
+            }
+        }
+    }
+
+    fun onBackground() {
+        isForeground = false
+        foregroundPollingJob?.cancel()
+        foregroundPollingJob = null
+    }
 
     fun scheduleDebouncedSync(delayMs: Long = 350L) {
         if (sessionPreferences.state.value.appMode != AppMode.SERVER) return
         debounceJob?.cancel()
         debounceJob = scope.launch {
             delay(delayMs)
-            val result = syncEngine.syncNow()
+            val result = syncEngine.syncNow(silent = true)
             if (result is SyncResult.RetryableFailure) {
                 enqueueWorkManagerSync()
             }
@@ -69,7 +98,7 @@ class SyncScheduler(
     fun triggerImmediateSync() {
         if (sessionPreferences.state.value.appMode != AppMode.SERVER) return
         scope.launch {
-            val result = syncEngine.syncNow()
+            val result = syncEngine.syncNow(silent = false)
             if (result is SyncResult.RetryableFailure) {
                 enqueueWorkManagerSync()
             }
@@ -92,5 +121,9 @@ class SyncScheduler(
             ExistingWorkPolicy.REPLACE,
             request
         )
+    }
+
+    companion object {
+        private const val FOREGROUND_POLL_INTERVAL_MS = 3_000L
     }
 }

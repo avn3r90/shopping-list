@@ -4,6 +4,8 @@ import pl.shoplist.core.TimeUtil
 import pl.shoplist.data.local.entity.MemberEntity
 import pl.shoplist.data.local.entity.ShoppingItemEntity
 import pl.shoplist.data.local.entity.ShoppingListEntity
+import pl.shoplist.domain.model.DEFAULT_SHOPPING_LIST_ID
+import pl.shoplist.domain.model.DEFAULT_SHOPPING_LIST_NAME
 
 object MockDataSeeder {
     private const val TOMEK_ID = "11111111-1111-4111-8111-111111111111"
@@ -11,7 +13,7 @@ object MockDataSeeder {
     private const val TOMEK_DEVICE = "44444444-4444-4444-8444-444444444444"
     private const val ANIA_DEVICE = "33333333-3333-4333-8333-333333333333"
 
-    const val LIST_DAILY_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1"
+    const val LIST_DAILY_ID = DEFAULT_SHOPPING_LIST_ID
     const val LIST_WEEKEND_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2"
     const val LIST_PHARMACY_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3"
 
@@ -25,7 +27,7 @@ object MockDataSeeder {
         return listOf(
             ShoppingListEntity(
                 id = LIST_DAILY_ID,
-                name = "Zakupy codzienne",
+                name = DEFAULT_SHOPPING_LIST_NAME,
                 sortOrder = 0,
                 deleted = false,
                 updatedAt = now,

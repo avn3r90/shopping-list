@@ -95,4 +95,25 @@ class OutboxPlannerTest {
         assertEquals(OutboxAction.DROP_ALL_FOR_ENTITY, decision.action)
         assertNull(decision.mutation)
     }
+
+    @Test
+    fun `planListUpsert serializes is_private flag`() {
+        val list = ShoppingListEntity(
+            id = "list-priv",
+            name = "Moja prywatna",
+            sortOrder = 2,
+            isPrivate = true,
+            updatedAt = "2026-11-29T09:00:00.000Z",
+            updatedByUserId = "user-1",
+            updatedByDeviceId = "dev-1",
+            version = 0L
+        )
+
+        val mutation = OutboxPlanner.planListUpsert(list, nowMillis = 1234L)
+
+        assertEquals(MutationType.LIST_UPSERT, mutation.type)
+        assertTrue(mutation.payloadJson.contains("\"name\":\"Moja prywatna\""))
+        assertTrue(mutation.payloadJson.contains("\"sort_order\":2"))
+        assertTrue(mutation.payloadJson.contains("\"is_private\":true"))
+    }
 }

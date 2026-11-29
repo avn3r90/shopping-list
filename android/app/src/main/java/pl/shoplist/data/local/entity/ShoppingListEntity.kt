@@ -11,6 +11,8 @@ data class ShoppingListEntity(
     val name: String,
     @ColumnInfo(name = "sort_order")
     val sortOrder: Int = 0,
+    @ColumnInfo(name = "is_private")
+    val isPrivate: Boolean = false,
     val deleted: Boolean = false,
     @ColumnInfo(name = "updated_at")
     val updatedAt: String,

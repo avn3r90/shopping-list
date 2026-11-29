@@ -415,6 +415,10 @@ fun SettingsScreen(
 }
 
 private val CHANGELOG_ENTRIES: List<Pair<String, String>> = listOf(
+    "v0.0.9" to "• Przekreślanie i odsuwanie na prawo ukończonych list oraz automatyczne wygaszanie starych po 3 godzinach.\n" +
+        "• Domyślna lista „Zakupy” i możliwość tworzenia list prywatnych.\n" +
+        "• Wybór listy przy dodawaniu przepisu oraz scalanie pasujących składników.\n" +
+        "• Odznaczanie produktów gestem przesunięcia oraz szybsze odświeżanie listy podczas zakupów.",
     "v0.0.6" to "• Większe i czytelniejsze czcionki produktów oraz ilości na liście.\n" +
         "• Zdjęcia dań przy wyszukiwaniu przepisów oraz wyróżnienie źródeł kolorami.\n" +
         "• Animacje dodawania, wykreślania i importu składników z przepisów.\n" +

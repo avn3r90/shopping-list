@@ -13,6 +13,8 @@ data class ShoppingListWithCountRow(
     val name: String,
     @ColumnInfo(name = "sort_order")
     val sortOrder: Int,
+    @ColumnInfo(name = "is_private")
+    val isPrivate: Boolean,
     @ColumnInfo(name = "updated_at")
     val updatedAt: String,
     val version: Long,
@@ -28,7 +30,7 @@ data class ShoppingListWithCountRow(
 interface ShoppingListDao {
     @Query(
         """
-        SELECT l.id, l.name, l.sort_order, l.updated_at, l.version, l.pending_sync,
+        SELECT l.id, l.name, l.sort_order, l.is_private, l.updated_at, l.version, l.pending_sync,
                COALESCE(SUM(CASE WHEN i.id IS NOT NULL AND i.checked = 0 THEN 1 ELSE 0 END), 0) AS unchecked_count,
                COUNT(i.id) AS total_count
         FROM shopping_lists l

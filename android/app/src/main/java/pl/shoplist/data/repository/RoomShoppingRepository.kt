@@ -10,6 +10,8 @@ import pl.shoplist.data.local.SessionPreferences
 import pl.shoplist.data.local.entity.ShoppingItemEntity
 import pl.shoplist.data.local.entity.ShoppingListEntity
 import pl.shoplist.data.local.entity.SyncStateEntity
+import pl.shoplist.domain.model.DEFAULT_SHOPPING_LIST_ID
+import pl.shoplist.domain.model.DEFAULT_SHOPPING_LIST_NAME
 import pl.shoplist.domain.model.Member
 import pl.shoplist.domain.model.ShoppingItem
 import pl.shoplist.domain.model.ShoppingListSummary
@@ -38,7 +40,8 @@ class RoomShoppingRepository(
                     sortOrder = row.sortOrder,
                     uncheckedCount = row.uncheckedCount,
                     totalCount = row.totalCount,
-                    pendingSync = row.pendingSync
+                    pendingSync = row.pendingSync,
+                    isPrivate = row.isPrivate
                 )
             }
         }
@@ -67,7 +70,7 @@ class RoomShoppingRepository(
             entities.map { Member(id = it.id, displayName = it.displayName, role = it.role) }
         }
 
-    override suspend fun createList(name: String): String {
+    override suspend fun createList(name: String, isPrivate: Boolean): String {
         val cleanName = name.trim()
         require(cleanName.isNotEmpty()) { "Nazwa listy nie może być pusta" }
         val session = sessionPreferences.state.value
@@ -81,6 +84,7 @@ class RoomShoppingRepository(
                 id = id,
                 name = cleanName,
                 sortOrder = nextOrder,
+                isPrivate = isPrivate,
                 deleted = false,
                 updatedAt = now,
                 updatedByUserId = session.userId,
@@ -123,6 +127,7 @@ class RoomShoppingRepository(
     }
 
     override suspend fun deleteList(listId: String) {
+        if (listId == DEFAULT_SHOPPING_LIST_ID) return
         val session = sessionPreferences.state.value
         val serverMode = isServerMode()
         val now = TimeUtil.nowUtcIso()
@@ -345,26 +350,88 @@ class RoomShoppingRepository(
         return clearedCount
     }
 
+    override suspend fun getUncheckedItems(listId: String): List<ShoppingItem> =
+        itemDao.getActiveItemsForList(listId)
+            .filter { !it.checked }
+            .map { entity ->
+                ShoppingItem(
+                    id = entity.id,
+                    listId = entity.listId,
+                    name = entity.name,
+                    quantity = entity.quantity,
+                    checked = entity.checked,
+                    updatedAt = entity.updatedAt,
+                    updatedByUserId = entity.updatedByUserId,
+                    authorName = null,
+                    pendingSync = entity.pendingSync
+                )
+            }
+
     override suspend fun ensureLocalStarterList() {
         val session = sessionPreferences.state.value
         db.withTransaction {
             outboxDao.deleteAll()
-            if (listDao.getAllActive().isEmpty()) {
-                val now = TimeUtil.nowUtcIso()
-                listDao.upsert(
-                    ShoppingListEntity(
-                        id = TimeUtil.newUuid(),
-                        name = "Zakupy codzienne",
-                        sortOrder = 0,
-                        deleted = false,
-                        updatedAt = now,
-                        updatedByUserId = session.userId,
-                        updatedByDeviceId = session.deviceId,
-                        version = 0L,
-                        pendingSync = false
+            ensureDefaultListLocked(session.userId, session.deviceId)
+        }
+    }
+
+    override suspend fun cleanupExpiredLocalLists(nowMillis: Long): Int {
+        val session = sessionPreferences.state.value
+        if (session.appMode != AppMode.LOCAL_ONLY) return 0
+
+        val nowIso = TimeUtil.toUtcIso(nowMillis)
+        var removedCount = 0
+
+        db.withTransaction {
+            outboxDao.deleteAll()
+            val activeLists = listDao.getAllActive()
+            for (list in activeLists) {
+                if (list.id == DEFAULT_SHOPPING_LIST_ID) continue
+                val uncheckedCount = itemDao.countUncheckedItemsForList(list.id)
+                if (uncheckedCount > 0) continue
+                val latestItemAt = itemDao.getLatestItemUpdatedAt(list.id)
+                if (ListExpirationPolicy.shouldExpire(
+                        listId = list.id,
+                        listUpdatedAtIso = list.updatedAt,
+                        uncheckedItemCount = uncheckedCount,
+                        latestItemUpdatedAtIso = latestItemAt,
+                        nowMillis = nowMillis
                     )
-                )
+                ) {
+                    listDao.upsert(
+                        list.copy(
+                            deleted = true,
+                            updatedAt = nowIso,
+                            updatedByUserId = session.userId,
+                            updatedByDeviceId = session.deviceId,
+                            pendingSync = false
+                        )
+                    )
+                    removedCount++
+                }
             }
+            ensureDefaultListLocked(session.userId, session.deviceId)
+        }
+        return removedCount
+    }
+
+    private suspend fun ensureDefaultListLocked(userId: String, deviceId: String) {
+        val existingDefault = listDao.getById(DEFAULT_SHOPPING_LIST_ID)
+        if (existingDefault == null || existingDefault.deleted) {
+            val now = TimeUtil.nowUtcIso()
+            listDao.upsert(
+                ShoppingListEntity(
+                    id = DEFAULT_SHOPPING_LIST_ID,
+                    name = DEFAULT_SHOPPING_LIST_NAME,
+                    sortOrder = 0,
+                    deleted = false,
+                    updatedAt = now,
+                    updatedByUserId = userId,
+                    updatedByDeviceId = deviceId,
+                    version = 0L,
+                    pendingSync = false
+                )
+            )
         }
     }
 

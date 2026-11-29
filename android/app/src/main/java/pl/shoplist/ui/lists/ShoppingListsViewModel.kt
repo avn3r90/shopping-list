@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -12,7 +13,9 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import pl.shoplist.data.local.AppMode
 import pl.shoplist.data.local.SessionConfig
@@ -29,6 +32,7 @@ import pl.shoplist.data.sync.WebSocketSyncManager
 import pl.shoplist.data.sync.WsConnectionState
 import pl.shoplist.domain.model.ShoppingItem
 import pl.shoplist.domain.model.ShoppingListSummary
+import pl.shoplist.domain.model.sortedCompletedLast
 import pl.shoplist.notifications.FcmTokenManager
 import pl.shoplist.notifications.NotificationHelper
 import pl.shoplist.notifications.NotificationMode
@@ -72,7 +76,18 @@ class ShoppingListsViewModel(
     private val _events = MutableSharedFlow<ShoppingUiEvent>(extraBufferCapacity = 8)
     val events = _events.asSharedFlow()
 
-    private val listsFlow = repository.observeLists()
+    private val listsFlow = repository.observeLists().map { it.sortedCompletedLast() }
+
+    init {
+        viewModelScope.launch {
+            while (isActive) {
+                if (sessionPreferences.state.value.appMode == AppMode.LOCAL_ONLY) {
+                    repository.cleanupExpiredLocalLists()
+                }
+                delay(LOCAL_CLEANUP_INTERVAL_MS)
+            }
+        }
+    }
 
     private val resolvedSelectedIdFlow = combine(listsFlow, selectedListIdFlow) { lists, selectedId ->
         when {
@@ -134,7 +149,7 @@ class ShoppingListsViewModel(
     fun chooseLocalOnlyMode() {
         viewModelScope.launch {
             sessionPreferences.selectLocalOnlyMode()
-            repository.ensureLocalStarterList()
+            repository.cleanupExpiredLocalLists()
             syncEngine.refreshStatusForMode()
             webSocketSyncManager.onSessionChanged()
         }
@@ -161,7 +176,7 @@ class ShoppingListsViewModel(
             webSocketSyncManager.disconnect()
             fcmTokenManager.unregisterFromServer()
             sessionPreferences.clearAuthAndSelectMode(AppMode.LOCAL_ONLY)
-            repository.ensureLocalStarterList()
+            repository.cleanupExpiredLocalLists()
             syncEngine.refreshStatusForMode()
             _events.emit(ShoppingUiEvent.Message("Przełączono na tryb lokalny (bez serwera)"))
         }
@@ -218,11 +233,11 @@ class ShoppingListsViewModel(
         sessionPreferences.setActiveListId(listId)
     }
 
-    fun createList(name: String) {
+    fun createList(name: String, isPrivate: Boolean = false) {
         val clean = name.trim()
         if (clean.isEmpty()) return
         viewModelScope.launch {
-            val id = repository.createList(clean)
+            val id = repository.createList(clean, isPrivate)
             selectList(id)
         }
     }
@@ -238,6 +253,7 @@ class ShoppingListsViewModel(
 
     fun deleteCurrentList() {
         val list = uiState.value.selectedList ?: return
+        if (list.isDefaultList) return
         viewModelScope.launch {
             repository.deleteList(list.id)
             _events.emit(ShoppingUiEvent.Message("Usunięto listę „${list.name}”"))
@@ -320,5 +336,9 @@ class ShoppingListsViewModel(
                 notificationHelper = notificationHelper
             ) as T
         }
+    }
+
+    companion object {
+        private const val LOCAL_CLEANUP_INTERVAL_MS = 5 * 60_000L
     }
 }

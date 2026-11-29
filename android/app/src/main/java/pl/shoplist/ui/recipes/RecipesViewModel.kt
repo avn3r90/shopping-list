@@ -10,17 +10,34 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import pl.shoplist.data.recipes.MergeAnalysis
+import pl.shoplist.data.recipes.PendingRecipeIngredient
 import pl.shoplist.data.recipes.RecipeDetail
+import pl.shoplist.data.recipes.RecipeMergeConflict
+import pl.shoplist.data.recipes.RecipeMergePlanner
 import pl.shoplist.data.recipes.RecipeRepository
 import pl.shoplist.data.recipes.RecipeScaler
 import pl.shoplist.data.recipes.RecipeSearchResult
 import pl.shoplist.data.recipes.RecipeSite
 import pl.shoplist.data.repository.ShoppingRepository
+import pl.shoplist.domain.model.DEFAULT_SHOPPING_LIST_NAME
 import pl.shoplist.domain.model.ShoppingListSummary
 
-data class RecipeIngredientSelection(
-    val index: Int,
-    val selected: Boolean
+data class RecipeTargetChoice(
+    val existingListId: String?,
+    val existingListName: String?,
+    val createNewList: Boolean,
+    val newListName: String,
+    val newListPrivate: Boolean
+)
+
+data class PendingMergeDialogState(
+    val targetListId: String?,
+    val targetListName: String,
+    val createNewList: Boolean,
+    val newListPrivate: Boolean,
+    val analysis: MergeAnalysis,
+    val conflicts: List<RecipeMergeConflict>
 )
 
 data class RecipesUiState(
@@ -40,7 +57,9 @@ data class RecipesUiState(
     val customScaleText: String = "",
     val selectedIndices: Set<Int> = emptySet(),
     val targetListId: String? = null,
-    val isAddingItems: Boolean = false
+    val isAddingItems: Boolean = false,
+    val showTargetListDialog: Boolean = false,
+    val pendingMergeState: PendingMergeDialogState? = null
 )
 
 sealed interface RecipesEvent {
@@ -119,7 +138,9 @@ class RecipesViewModel(
                     activeTabIndex = if (openOnIngredientsTab) 1 else 0,
                     scale = 1.0,
                     customScaleText = "",
-                    targetListId = defaultListId ?: it.targetListId
+                    targetListId = defaultListId ?: it.targetListId,
+                    showTargetListDialog = false,
+                    pendingMergeState = null
                 )
             }
             try {
@@ -151,7 +172,9 @@ class RecipesViewModel(
             it.copy(
                 activeRecipe = null,
                 isLoadingDetail = false,
-                detailError = null
+                detailError = null,
+                showTargetListDialog = false,
+                pendingMergeState = null
             )
         }
     }
@@ -201,33 +224,158 @@ class RecipesViewModel(
         _uiState.update { it.copy(targetListId = listId) }
     }
 
-    fun addSelectedToList(availableLists: List<ShoppingListSummary>) {
+    fun requestAddSelected(availableLists: List<ShoppingListSummary>) {
         val state = _uiState.value
         val recipe = state.activeRecipe ?: return
-        val list = availableLists.firstOrNull { it.id == state.targetListId }
-            ?: availableLists.firstOrNull()
-
-        val selected = recipe.ingredients.filterIndexed { idx, _ -> idx in state.selectedIndices }
-        if (selected.isEmpty()) {
+        val hasSelected = recipe.ingredients.indices.any { it in state.selectedIndices }
+        if (!hasSelected) {
             viewModelScope.launch {
                 _events.emit(RecipesEvent.ErrorMessage("Zaznacz przynajmniej jeden składnik"))
             }
             return
         }
 
+        if (availableLists.isEmpty()) {
+            val defaultName = recipe.title.trim().take(80).ifEmpty { DEFAULT_SHOPPING_LIST_NAME }
+            confirmTargetListChoice(
+                RecipeTargetChoice(
+                    existingListId = null,
+                    existingListName = null,
+                    createNewList = true,
+                    newListName = defaultName,
+                    newListPrivate = false
+                )
+            )
+            return
+        }
+
+        _uiState.update { it.copy(showTargetListDialog = true) }
+    }
+
+    fun dismissTargetListDialog() {
+        _uiState.update { it.copy(showTargetListDialog = false) }
+    }
+
+    fun confirmTargetListChoice(choice: RecipeTargetChoice) {
+        val state = _uiState.value
+        val recipe = state.activeRecipe ?: return
+        val incoming = recipe.ingredients.mapIndexedNotNull { idx, ing ->
+            if (idx !in state.selectedIndices) {
+                null
+            } else {
+                PendingRecipeIngredient(
+                    index = idx,
+                    name = ing.name,
+                    quantity = RecipeScaler.formatScaledQuantity(ing, state.scale)
+                )
+            }
+        }
+        if (incoming.isEmpty()) return
+
+        _uiState.update { it.copy(showTargetListDialog = false) }
+
         viewModelScope.launch {
             _uiState.update { it.copy(isAddingItems = true) }
             try {
-                val targetId = list?.id ?: shoppingRepository.createList("Zakupy codzienne")
-                val targetName = list?.name ?: "Zakupy codzienne"
-
-                val pairs = selected.map { ing ->
-                    val scaledQty = RecipeScaler.formatScaledQuantity(ing, state.scale)
-                    ing.name to scaledQty
+                val targetName = if (choice.createNewList) {
+                    choice.newListName.trim().take(80).ifEmpty { DEFAULT_SHOPPING_LIST_NAME }
+                } else {
+                    choice.existingListName ?: DEFAULT_SHOPPING_LIST_NAME
                 }
-                val added = shoppingRepository.addItemsBatch(targetId, pairs)
-                _uiState.update { it.copy(isAddingItems = false) }
+
+                val existingItems = if (!choice.createNewList && choice.existingListId != null) {
+                    shoppingRepository.getUncheckedItems(choice.existingListId)
+                } else {
+                    emptyList()
+                }
+
+                val analysis = RecipeMergePlanner.analyze(existingItems, incoming)
+                if (analysis.conflicts.isNotEmpty()) {
+                    _uiState.update {
+                        it.copy(
+                            isAddingItems = false,
+                            pendingMergeState = PendingMergeDialogState(
+                                targetListId = if (choice.createNewList) null else choice.existingListId,
+                                targetListName = targetName,
+                                createNewList = choice.createNewList,
+                                newListPrivate = choice.newListPrivate,
+                                analysis = analysis,
+                                conflicts = analysis.conflicts
+                            )
+                        )
+                    }
+                    return@launch
+                }
+
+                val listId = if (choice.createNewList || choice.existingListId == null) {
+                    shoppingRepository.createList(targetName, isPrivate = choice.newListPrivate)
+                } else {
+                    choice.existingListId
+                }
+                val added = shoppingRepository.addItemsBatch(
+                    listId,
+                    analysis.nonConflicting.map { it.name to it.quantity }
+                )
+                _uiState.update { it.copy(isAddingItems = false, targetListId = listId) }
                 _events.emit(RecipesEvent.ItemsAdded(added, targetName))
+            } catch (e: Exception) {
+                _uiState.update { it.copy(isAddingItems = false) }
+                _events.emit(
+                    RecipesEvent.ErrorMessage(e.localizedMessage ?: "Nie udało się dodać składników")
+                )
+            }
+        }
+    }
+
+    fun dismissMergeDialog() {
+        _uiState.update { it.copy(pendingMergeState = null) }
+    }
+
+    fun updateMergeConflictDecision(conflictId: String, merge: Boolean? = null, mergedQuantity: String? = null) {
+        _uiState.update { state ->
+            val current = state.pendingMergeState ?: return@update state
+            val updated = current.conflicts.map { conflict ->
+                if (conflict.conflictId != conflictId) {
+                    conflict
+                } else {
+                    conflict.copy(
+                        merge = merge ?: conflict.merge,
+                        mergedQuantity = mergedQuantity ?: conflict.mergedQuantity
+                    )
+                }
+            }
+            state.copy(pendingMergeState = current.copy(conflicts = updated))
+        }
+    }
+
+    fun confirmMergeAndAdd() {
+        val pending = _uiState.value.pendingMergeState ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isAddingItems = true, pendingMergeState = null) }
+            try {
+                val listId = if (pending.createNewList || pending.targetListId == null) {
+                    shoppingRepository.createList(
+                        name = pending.targetListName,
+                        isPrivate = pending.newListPrivate
+                    )
+                } else {
+                    pending.targetListId
+                }
+
+                val resolved = RecipeMergePlanner.resolve(pending.analysis, pending.conflicts)
+                for ((itemId, itemName, qty) in resolved.updatesExisting) {
+                    shoppingRepository.updateItem(itemId, itemName, qty)
+                }
+                val inserted = if (resolved.itemsToInsert.isNotEmpty()) {
+                    shoppingRepository.addItemsBatch(listId, resolved.itemsToInsert)
+                } else {
+                    0
+                }
+                val mergedCount = pending.conflicts.count { it.merge }
+                val totalAffected = inserted + mergedCount
+
+                _uiState.update { it.copy(isAddingItems = false, targetListId = listId) }
+                _events.emit(RecipesEvent.ItemsAdded(totalAffected, pending.targetListName))
             } catch (e: Exception) {
                 _uiState.update { it.copy(isAddingItems = false) }
                 _events.emit(

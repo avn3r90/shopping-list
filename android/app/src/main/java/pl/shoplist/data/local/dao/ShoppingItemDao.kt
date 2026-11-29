@@ -54,6 +54,12 @@ interface ShoppingItemDao {
     @Query("SELECT * FROM shopping_items WHERE list_id = :listId AND deleted = 0")
     suspend fun getActiveItemsForList(listId: String): List<ShoppingItemEntity>
 
+    @Query("SELECT COUNT(*) FROM shopping_items WHERE list_id = :listId AND deleted = 0 AND checked = 0")
+    suspend fun countUncheckedItemsForList(listId: String): Int
+
+    @Query("SELECT MAX(updated_at) FROM shopping_items WHERE list_id = :listId")
+    suspend fun getLatestItemUpdatedAt(listId: String): String?
+
     @Query("SELECT * FROM shopping_items WHERE deleted = 0")
     suspend fun getAllActive(): List<ShoppingItemEntity>
 

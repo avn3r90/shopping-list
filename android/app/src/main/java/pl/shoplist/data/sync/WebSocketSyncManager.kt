@@ -107,7 +107,7 @@ class WebSocketSyncManager(
                         val onlyMine = msg.originDeviceIds.size == 1 && msg.originDeviceIds.first() == myDev
                         if (!onlyMine) {
                             scope.launch {
-                                syncEngine.syncNow()
+                                syncEngine.syncNow(silent = true)
                             }
                         }
                     }
@@ -147,7 +147,7 @@ class WebSocketSyncManager(
 
         reconnectJob?.cancel()
         val delaySecs = backoffSeconds
-        backoffSeconds = min(backoffSeconds * 2, 60L)
+        backoffSeconds = min(backoffSeconds * 2, 15L)
 
         reconnectJob = scope.launch {
             delay(delaySecs * 1000L)
