@@ -37,12 +37,13 @@ Zakres: aplikacja Android (klient offline-first) + samohostowany serwer.
 - **Identyfikatory**: UUID v4 lub v7 (małe litery, format kanoniczny `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`). Identyfikatory pozycji (`item.id`), list (`list.id`) i mutacji (`mutation_id`) generuje klient.
 - **Znaczniki czasu**: format RFC 3339 w strefie UTC z precyzją co najmniej milisekundową, np. `2026-11-28T15:30:12.450Z`.
 - **Wersja synchronizacji (`version`)**: globalna (w ramach instancji/gospodarstwa), ściśle rosnąca liczba całkowita (`int64`, startująca od `1`, gdzie `0` oznacza stan początkowy przed pierwszą zmianą) nadawana **wyłącznie przez serwer** przy każdym zaakceptowanym zapisie.
-- **Wspólne gospodarstwo i stała lista domyślna `"Zakupy"`**:
-  - Domyślnie instancja działa w trybie jednego wspólnego gospodarstwa domowego (`HOUSEHOLD_SHARED=true`): wszyscy aktywni użytkownicy zaproszeni na serwer automatycznie współdzielą listy i widzą siebie w `members`.
-  - Serwer utrzymuje stałą domyślną listę o kanonicznym UUID `00000000-0000-4000-8000-000000000100` (`name: "Zakupy"`, `sort_order: 0`). Próba jej usunięcia (`list_delete`) jest odrzucana przez serwer kodem `FORBIDDEN`.
+- **Wspólne gospodarstwo, listy prywatne i stała lista domyślna `"Zakupy"`**:
+  - Domyślnie instancja działa w trybie jednego wspólnego gospodarstwa domowego (`HOUSEHOLD_SHARED=true`): wszyscy aktywni użytkownicy zaproszeni na serwer automatycznie współdzielą standardowe listy (`is_private: false`) i widzą siebie w `members`.
+  - Klient może utworzyć **listę prywatną** (`is_private: true` w mutacji `list_upsert`), która — nawet w trybie `HOUSEHOLD_SHARED=true` — należy wyłącznie do twórcy i jest widoczna tylko na wszystkich jego własnych urządzeniach (`link_device`). Pozostali domownicy nie dostają jej w `GET /sync`, nie mogą jej modyfikować ani nie otrzymują dla niej powiadomień WS/FCM.
+  - Serwer utrzymuje stałą domyślną listę o kanonicznym UUID `00000000-0000-4000-8000-000000000100` (`name: "Zakupy"`, `sort_order: 0`, `is_private: false`). Próba jej usunięcia (`list_delete`) lub ustawienia `is_private: true` jest odrzucana przez serwer kodem `FORBIDDEN`.
 - **Automatyczne wygasanie pozostałych list (3 h)**:
-  - Pozostałe listy (o `id != 00000000-0000-4000-8000-000000000100`) są automatycznie oznaczane jako usunięte (`deleted: true`, z nowym `version` i `updated_at = now`), jeśli nie mają żadnych aktywnych niewykreślonych pozycji (`deleted = 0 AND checked = 0`) **oraz** od ostatniej aktywności listy lub jakiejkolwiek jej pozycji (w tym usuniętych pozycji) minęły co najmniej 3 godziny.
-  - Po wygaszeniu serwer wysyła sygnał `sync_available` przez WebSocket (`origin_device_ids: []`), bez wysyłania zbędnego pusha FCM.
+  - Pozostałe listy — zarówno współdzielone, jak i prywatne (wszystkie o `id != 00000000-0000-4000-8000-000000000100`) — są automatycznie oznaczane jako usunięte (`deleted: true`, z nowym `version` i `updated_at = now`), jeśli nie mają żadnych aktywnych niewykreślonych pozycji (`deleted = 0 AND checked = 0`) **oraz** od ostatniej aktywności listy lub jakiejkolwiek jej pozycji (w tym usuniętych pozycji) minęły co najmniej 3 godziny.
+  - Po wygaszeniu serwer wysyła sygnał `sync_available` przez WebSocket (`origin_device_ids: []`) do członków wygaszonych list, bez wysyłania zbędnego pusha FCM.
 - **Soft delete**: usunięte listy i pozycje pozostają w bazie serwera jako rekordy z `deleted: true` (tombstones), zaktualizowanym `updated_at` i nową wartością `version`, aby inne urządzenia mogły pobrać informację o usunięciu w delcie.
 
 ---
@@ -92,6 +93,7 @@ Zakres: aplikacja Android (klient offline-first) + samohostowany serwer.
 | `id` | `uuid` | Identyfikator listy (generowany przez klienta). |
 | `name` | `string` | Nazwa listy (np. `"Zakupy codzienne"`), 1–80 znaków. |
 | `sort_order` | `int` | Pozycja na liście w UI (domyślnie `0`). |
+| `is_private` | `boolean` | Czy lista jest prywatna (domyślnie `false`; widoczna tylko na urządzeniach twórcy). |
 | `deleted` | `boolean` | Flaga soft delete. |
 | `updated_at` | `datetime` | Czas ostatniej modyfikacji (UTC, używany w LWW). |
 | `updated_by_user_id` | `uuid` | Kto ostatnio zmodyfikował rekord. |
@@ -406,6 +408,7 @@ Aby uniknąć niespójności przy paginacji w trakcie napływu nowych zmian, ser
       "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       "name": "Zakupy sobotnie",
       "sort_order": 0,
+      "is_private": false,
       "deleted": false,
       "updated_at": "2026-11-28T15:31:00.000Z",
       "updated_by_user_id": "22222222-2222-4222-8222-222222222222",
@@ -438,7 +441,7 @@ Aby uniknąć niespójności przy paginacji w trakcie napływu nowych zmian, ser
 Przesyła paczkę lokalnych mutacji wykonanych offline/online. Serwer przetwarza mutacje w kolejności w tablicy w ramach transakcji (lub atomowo per mutacja przy zachowaniu porządku), egzekwuje idempotencję przez `mutation_id` oraz rozstrzyga konflikty metodą **last-write-wins (LWW)** na poziomie pojedynczej encji (`ShoppingList` lub `ShoppingItem`).
 
 **Obsługiwane typy mutacji (`type`)**:
-- `list_upsert` — utworzenie lub aktualizacja listy (`name`, `sort_order`, `deleted: false`).
+- `list_upsert` — utworzenie lub aktualizacja listy (`name`, `sort_order`, opcjonalnie `is_private` typu `boolean` — przy utworzeniu domyślnie `false`; pominięcie `is_private` przy edycji istniejącej listy zachowuje jej dotychczasową widoczność; próba zmiany `is_private` po utworzeniu jest odrzucana kodem `VALIDATION_ERROR`, a ustawienie `is_private: true` dla domyślnej listy `"Zakupy"` kodem `FORBIDDEN`; `deleted: false`).
 - `list_delete` — soft delete listy (`deleted: true`).
 - `item_upsert` — utworzenie lub pełna aktualizacja pozycji (`list_id`, `name`, `quantity`, `checked`, `deleted: false`).
 - `item_delete` — soft delete pozycji (`list_id`, `deleted: true`).
