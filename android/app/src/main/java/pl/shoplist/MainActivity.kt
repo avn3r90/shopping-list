@@ -28,6 +28,7 @@ import pl.shoplist.ui.onboarding.OnboardingModeScreen
 import pl.shoplist.ui.recipes.RecipeDetailScreen
 import pl.shoplist.ui.recipes.RecipeSearchScreen
 import pl.shoplist.ui.recipes.RecipesViewModel
+import pl.shoplist.ui.settings.AboutAndLicensesScreen
 import pl.shoplist.ui.settings.AppChangelog
 import pl.shoplist.ui.settings.ChangelogDialog
 import pl.shoplist.ui.settings.SettingsScreen
@@ -39,6 +40,7 @@ class MainActivity : ComponentActivity() {
     private var pendingSharedRecipeUrl by mutableStateOf<String?>(null)
     private var showServerAuthOverlay by mutableStateOf(false)
     private var showSettingsScreen by mutableStateOf(false)
+    private var showAboutLicensesScreen by mutableStateOf(false)
     private var showThemeCreatorScreen by mutableStateOf(false)
     private var showRecipeSearchScreen by mutableStateOf(false)
     private var showRecipeDetailScreen by mutableStateOf(false)
@@ -201,6 +203,12 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
+                    showAboutLicensesScreen -> {
+                        AboutAndLicensesScreen(
+                            onBack = { showAboutLicensesScreen = false }
+                        )
+                    }
+
                     showThemeCreatorScreen -> {
                         ThemeCreatorScreen(
                             initialColors = session.customThemeColors,
@@ -236,7 +244,8 @@ class MainActivity : ComponentActivity() {
                             },
                             onTestNotification = listsViewModel::sendTestNotification,
                             onSetNotificationMode = listsViewModel::setNotificationMode,
-                            onOpenThemeCreator = { showThemeCreatorScreen = true }
+                            onOpenThemeCreator = { showThemeCreatorScreen = true },
+                            onOpenAboutAndLicenses = { showAboutLicensesScreen = true }
                         )
                     }
 

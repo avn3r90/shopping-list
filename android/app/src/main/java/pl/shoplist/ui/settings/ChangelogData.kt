@@ -8,6 +8,10 @@ data class ChangelogEntry(
 object AppChangelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            version = "v0.1.3",
+            notes = "• Ekran „Licencja GPLv3 i biblioteki” w Ustawieniach ze spisem użytych narzędzi, bibliotek oraz opisem i pełnym tekstem licencji GNU GPLv3."
+        ),
+        ChangelogEntry(
             version = "v0.1.2",
             notes = "• Powiadomienia o zmianach innych domowników działające lokalnie na podstawie synchronizacji (bez potrzeby Google FCM).\n" +
                 "• Okresowa synchronizacja w tle oraz grupowanie powiadomień."

@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.1.3
+- Ekran „Licencja GPLv3 i biblioteki” w Ustawieniach ze spisem narzędzi, bibliotek oraz pełnym opisem i tekstem licencji GNU GPLv3.
+- Dokumentacja licencyjna projektu (`LICENSE` GPLv3, `THIRD_PARTY_NOTICES.md` i sekcja w `README.md`).
+
 ## v0.1.2
 - Powiadomienia o zmianach innych domowników uruchamiane lokalnie po wykryciu różnic podczas synchronizacji.
 - Okresowa synchronizacja w tle oraz grupowanie zmian.

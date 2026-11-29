@@ -76,7 +76,8 @@ fun SettingsScreen(
     onRequestNotificationPermission: () -> Unit,
     onTestNotification: () -> Unit,
     onSetNotificationMode: (NotificationMode) -> Unit = {},
-    onOpenThemeCreator: () -> Unit = {}
+    onOpenThemeCreator: () -> Unit = {},
+    onOpenAboutAndLicenses: () -> Unit = {}
 ) {
     val clipboard = LocalClipboardManager.current
     var showChangelog by remember { mutableStateOf(false) }
@@ -318,6 +319,13 @@ fun SettingsScreen(
                         Text("Wyślij testowe powiadomienie")
                     }
                 }
+            }
+
+            OutlinedButton(
+                onClick = onOpenAboutAndLicenses,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Licencja GPLv3 i użyte biblioteki")
             }
 
             Row(
