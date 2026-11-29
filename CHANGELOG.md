@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.1.2
+- Powiadomienia o zmianach innych domowników uruchamiane lokalnie po wykryciu różnic podczas synchronizacji.
+- Okresowa synchronizacja w tle oraz grupowanie zmian.
+
 ## v0.1.1
 - Kreator własnego motywu w Ustawieniach — wybierz własne kolory z podglądem na żywo.
 - Krótkie podsumowanie nowości wyświetlane przy pierwszym uruchomieniu nowej wersji.

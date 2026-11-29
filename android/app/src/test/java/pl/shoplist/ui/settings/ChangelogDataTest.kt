@@ -13,4 +13,13 @@ class ChangelogDataTest {
         assertEquals("v${BuildConfig.VERSION_NAME}", latest.version)
         assertTrue(latest.notes.isNotBlank())
     }
+
+    @Test
+    fun `recentEntries returns last 3 releases ordered newest first`() {
+        val recent = AppChangelog.recentEntries(3)
+        assertEquals(3, recent.size)
+        assertEquals("v0.1.2", recent[0].version)
+        assertEquals("v0.1.1", recent[1].version)
+        assertEquals("v0.0.9", recent[2].version)
+    }
 }

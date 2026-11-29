@@ -8,6 +8,11 @@ data class ChangelogEntry(
 object AppChangelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            version = "v0.1.2",
+            notes = "• Powiadomienia o zmianach innych domowników działające lokalnie na podstawie synchronizacji (bez potrzeby Google FCM).\n" +
+                "• Okresowa synchronizacja w tle oraz grupowanie powiadomień."
+        ),
+        ChangelogEntry(
             version = "v0.1.1",
             notes = "• Kreator własnego motywu w Ustawieniach — wybierz własne kolory z podglądem na żywo.\n" +
                 "• Krótkie podsumowanie nowości wyświetlane przy pierwszym uruchomieniu nowej wersji."
@@ -52,4 +57,7 @@ object AppChangelog {
 
     val latest: ChangelogEntry
         get() = entries.first()
+
+    fun recentEntries(limit: Int = 3): List<ChangelogEntry> =
+        entries.take(limit)
 }

@@ -49,7 +49,16 @@ class AppContainer(application: Application) {
             fcmTokenProvider = { fcmTokenManager.getCurrentTokenOrNull() }
         )
     }
-    val syncEngine: SyncEngine by lazy { SyncEngine(database, sessionPreferences, apiClientFactory) }
+    val syncEngine: SyncEngine by lazy {
+        SyncEngine(
+            db = database,
+            sessionPreferences = sessionPreferences,
+            apiClientFactory = apiClientFactory,
+            onRemoteChangesDetected = { changes, myDeviceId ->
+                notificationHelper.notifyRemoteChanges(changes, myDeviceId)
+            }
+        )
+    }
     val syncScheduler: SyncScheduler by lazy { SyncScheduler(application, sessionPreferences, syncEngine) }
     val webSocketSyncManager: WebSocketSyncManager by lazy {
         WebSocketSyncManager(
@@ -87,6 +96,7 @@ class ShopListApp : Application() {
                     if (mode == AppMode.SERVER) {
                         container.webSocketSyncManager.onForeground()
                         container.fcmTokenManager.syncTokenIfNeeded()
+                        container.syncScheduler.ensurePeriodicBackgroundSync()
                     } else if (mode == AppMode.LOCAL_ONLY) {
                         appScope.launch {
                             container.shoppingRepository.cleanupExpiredLocalLists()

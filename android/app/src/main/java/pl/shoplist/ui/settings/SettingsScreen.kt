@@ -294,7 +294,7 @@ fun SettingsScreen(
                     val permLabel = if (hasNotificationPermission) "zgoda nadana" else "brak zgody"
                     val fcmLabel = when {
                         state.session.appMode != AppMode.SERVER -> "aktywne po połączeniu z serwerem"
-                        !isFirebaseConfigured -> "brak google-services.json (działa WebSocket)"
+                        !isFirebaseConfigured -> "brak google-services.json (działają powiadomienia lokalne z synchronizacji)"
                         state.session.fcmTokenSynced -> "token FCM zarejestrowany"
                         else -> "oczekuje na rejestrację tokenu"
                     }
@@ -342,35 +342,11 @@ fun SettingsScreen(
     }
 
     if (showChangelog) {
-        AlertDialog(
-            onDismissRequest = { showChangelog = false },
-            title = { Text("Historia zmian (Changelog)") },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    AppChangelog.entries.forEach { entry ->
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = entry.version,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = entry.notes,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showChangelog = false }) {
-                    Text("Zamknij")
-                }
-            }
+        ChangelogDialog(
+            title = "Historia zmian (Changelog)",
+            entries = AppChangelog.entries,
+            confirmLabel = "Zamknij",
+            onDismiss = { showChangelog = false }
         )
     }
 
@@ -419,4 +395,43 @@ fun SettingsScreen(
             }
         )
     }
+}
+
+@Composable
+fun ChangelogDialog(
+    title: String,
+    entries: List<ChangelogEntry>,
+    confirmLabel: String = "OK",
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                entries.forEach { entry ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = entry.version,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = entry.notes,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(confirmLabel)
+            }
+        }
+    )
 }

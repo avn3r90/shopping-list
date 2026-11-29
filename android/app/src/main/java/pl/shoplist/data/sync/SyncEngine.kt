@@ -53,7 +53,8 @@ sealed interface SyncResult {
 class SyncEngine(
     private val db: AppDatabase,
     private val sessionPreferences: SessionPreferences,
-    private val apiClientFactory: ApiClientFactory
+    private val apiClientFactory: ApiClientFactory,
+    private val onRemoteChangesDetected: suspend (List<RemoteItemChange>, String) -> Unit = { _, _ -> }
 ) {
     private val syncMutex = Mutex()
     private val gson = apiClientFactory.gson
@@ -102,8 +103,11 @@ class SyncEngine(
             val api = apiClientFactory.serviceFor(cfg.serverUrl)
             pushOutbox(api)
             val pullOutcome = pullDeltaWithResetRecovery(api, cfg.deviceId)
-            _status.value = SyncStatus.Synced(pullOutcome.first, TimeUtil.nowUtcIso())
-            SyncResult.Success(pullOutcome.first, pullOutcome.second)
+            _status.value = SyncStatus.Synced(pullOutcome.version, TimeUtil.nowUtcIso())
+            if (pullOutcome.isIncremental && pullOutcome.changes.isNotEmpty()) {
+                runCatching { onRemoteChangesDetected(pullOutcome.changes, cfg.deviceId) }
+            }
+            SyncResult.Success(pullOutcome.version, pullOutcome.changes)
         } catch (e: ApiException) {
             when {
                 e.httpCode == 401 -> {
@@ -209,10 +213,16 @@ class SyncEngine(
         }
     }
 
+    private data class PullOutcome(
+        val version: Long,
+        val changes: List<RemoteItemChange>,
+        val isIncremental: Boolean
+    )
+
     private suspend fun pullDeltaWithResetRecovery(
         api: ShopListApiService,
         myDeviceId: String
-    ): Pair<Long, List<RemoteItemChange>> {
+    ): PullOutcome {
         return try {
             pullDeltas(api, myDeviceId)
         } catch (e: ApiException) {
@@ -239,8 +249,9 @@ class SyncEngine(
     private suspend fun pullDeltas(
         api: ShopListApiService,
         myDeviceId: String
-    ): Pair<Long, List<RemoteItemChange>> {
-        var since = syncStateDao.getLastSyncedVersion()
+    ): PullOutcome {
+        val initialSince = syncStateDao.getLastSyncedVersion()
+        var since = initialSince
         var currentVersion = since
         val collectedChanges = mutableListOf<RemoteItemChange>()
 
@@ -301,7 +312,11 @@ class SyncEngine(
             since = page.nextSince
         }
 
-        return currentVersion to collectedChanges
+        return PullOutcome(
+            version = currentVersion,
+            changes = collectedChanges,
+            isIncremental = initialSince > 0L
+        )
     }
 }
 

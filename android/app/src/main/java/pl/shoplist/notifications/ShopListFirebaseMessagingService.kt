@@ -32,20 +32,9 @@ class ShopListFirebaseMessagingService : FirebaseMessagingService() {
             return
         }
 
-        val rawOrigins = message.data["origin_device_ids"].orEmpty()
-        val origins = rawOrigins.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-        val soleAuthorIsSelf = origins.size == 1 && origins.first() == session.deviceId
-
         runBlocking<Unit>(Dispatchers.IO) {
-            when (val result = container.syncEngine.syncNow()) {
-                is SyncResult.Success -> {
-                    if (!soleAuthorIsSelf && result.remoteItemChanges.isNotEmpty()) {
-                        container.notificationHelper.notifyRemoteChanges(
-                            changes = result.remoteItemChanges,
-                            myDeviceId = session.deviceId
-                        )
-                    }
-                }
+            when (val result = container.syncEngine.syncNow(silent = true)) {
+                is SyncResult.Success -> Unit
                 is SyncResult.RetryableFailure -> {
                     Log.d("ShopListFCM", "Sync retry scheduled after FCM: ${result.message}")
                     container.syncScheduler.enqueueWorkManagerSync()

@@ -170,6 +170,7 @@ class ShoppingListsViewModel(
     fun reopenOnboardingWizard() {
         viewModelScope.launch {
             webSocketSyncManager.disconnect()
+            syncScheduler.cancelPeriodicBackgroundSync()
             sessionPreferences.resetModeToUnselected()
             syncEngine.refreshStatusForMode()
         }
@@ -178,6 +179,7 @@ class ShoppingListsViewModel(
     fun switchToLocalOnlyMode() {
         viewModelScope.launch {
             webSocketSyncManager.disconnect()
+            syncScheduler.cancelPeriodicBackgroundSync()
             fcmTokenManager.unregisterFromServer()
             sessionPreferences.clearAuthAndSelectMode(AppMode.LOCAL_ONLY)
             repository.cleanupExpiredLocalLists()

@@ -29,12 +29,10 @@ import pl.shoplist.ui.recipes.RecipeDetailScreen
 import pl.shoplist.ui.recipes.RecipeSearchScreen
 import pl.shoplist.ui.recipes.RecipesViewModel
 import pl.shoplist.ui.settings.AppChangelog
+import pl.shoplist.ui.settings.ChangelogDialog
 import pl.shoplist.ui.settings.SettingsScreen
 import pl.shoplist.ui.theme.ShopListTheme
 import pl.shoplist.ui.theme.ThemeCreatorScreen
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 class MainActivity : ComponentActivity() {
 
     private var pendingInviteToken by mutableStateOf<String?>(null)
@@ -254,21 +252,12 @@ class MainActivity : ComponentActivity() {
                         )
 
                         if (session.lastSeenVersionCode < BuildConfig.VERSION_CODE) {
-                            val latest = AppChangelog.latest
-                            AlertDialog(
-                                onDismissRequest = {
+                            ChangelogDialog(
+                                title = "Co nowego w ${BuildConfig.VERSION_NAME}",
+                                entries = AppChangelog.recentEntries(limit = 3),
+                                confirmLabel = "OK",
+                                onDismiss = {
                                     container.sessionPreferences.markVersionSeen(BuildConfig.VERSION_CODE)
-                                },
-                                title = { Text("Co nowego w ${latest.version}") },
-                                text = { Text(latest.notes) },
-                                confirmButton = {
-                                    TextButton(
-                                        onClick = {
-                                            container.sessionPreferences.markVersionSeen(BuildConfig.VERSION_CODE)
-                                        }
-                                    ) {
-                                        Text("OK")
-                                    }
                                 }
                             )
                         }
