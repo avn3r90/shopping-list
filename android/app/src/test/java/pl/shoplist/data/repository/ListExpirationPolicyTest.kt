@@ -1,5 +1,6 @@
 package pl.shoplist.data.repository
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -9,11 +10,16 @@ import pl.shoplist.domain.model.DEFAULT_SHOPPING_LIST_ID
 class ListExpirationPolicyTest {
 
     private val baseMillis = 1_795_900_000_000L
-    private val threeHours = ListExpirationPolicy.EXPIRATION_MILLIS
+    private val oneHour = ListExpirationPolicy.EXPIRATION_MILLIS
 
     @Test
-    fun `default Zakupy list never expires even if empty or checked for more than 3 hours`() {
-        val oldIso = TimeUtil.toUtcIso(baseMillis - threeHours - 60_000L)
+    fun `expiration window is 1 hour`() {
+        assertEquals(60L * 60L * 1000L, oneHour)
+    }
+
+    @Test
+    fun `default Zakupy list never expires even if empty or checked for more than 1 hour`() {
+        val oldIso = TimeUtil.toUtcIso(baseMillis - oneHour - 60_000L)
 
         assertFalse(
             ListExpirationPolicy.shouldExpire(
@@ -28,7 +34,7 @@ class ListExpirationPolicyTest {
 
     @Test
     fun `list with unchecked items never expires`() {
-        val oldIso = TimeUtil.toUtcIso(baseMillis - threeHours - 60_000L)
+        val oldIso = TimeUtil.toUtcIso(baseMillis - oneHour - 60_000L)
 
         assertFalse(
             ListExpirationPolicy.shouldExpire(
@@ -42,11 +48,11 @@ class ListExpirationPolicyTest {
     }
 
     @Test
-    fun `empty list expires 3 hours after creation or last item removal`() {
+    fun `empty list expires 1 hour after creation or last item removal`() {
         val listId = "11111111-1111-4111-8111-111111111111"
-        val olderList = TimeUtil.toUtcIso(baseMillis - threeHours - 120_000L)
-        val recentRemoval = TimeUtil.toUtcIso(baseMillis - threeHours + 30_000L)
-        val expiredRemoval = TimeUtil.toUtcIso(baseMillis - threeHours)
+        val olderList = TimeUtil.toUtcIso(baseMillis - oneHour - 120_000L)
+        val recentRemoval = TimeUtil.toUtcIso(baseMillis - oneHour + 30_000L)
+        val expiredRemoval = TimeUtil.toUtcIso(baseMillis - oneHour)
 
         assertFalse(
             ListExpirationPolicy.shouldExpire(
@@ -80,11 +86,11 @@ class ListExpirationPolicyTest {
     }
 
     @Test
-    fun `fully checked list expires 3 hours after last item check`() {
+    fun `fully checked list expires 1 hour after last item check`() {
         val listId = "22222222-2222-4222-8222-222222222222"
-        val oldList = TimeUtil.toUtcIso(baseMillis - threeHours - 600_000L)
+        val oldList = TimeUtil.toUtcIso(baseMillis - oneHour - 600_000L)
         val checkedRecently = TimeUtil.toUtcIso(baseMillis - 60_000L)
-        val checkedThreeHoursAgo = TimeUtil.toUtcIso(baseMillis - threeHours)
+        val checkedThreeHoursAgo = TimeUtil.toUtcIso(baseMillis - oneHour)
 
         assertFalse(
             ListExpirationPolicy.shouldExpire(

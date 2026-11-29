@@ -8,11 +8,11 @@ import pl.shoplist.domain.model.DEFAULT_SHOPPING_LIST_ID
  *
  * Rules:
  * - The default "Zakupy" list ([DEFAULT_SHOPPING_LIST_ID]) never expires.
- * - Any other list expires 3 hours after its last activity if it is either empty
+ * - Any other list expires 1 hour after its last activity if it is either empty
  *   or has all active items checked off.
  */
 object ListExpirationPolicy {
-    const val EXPIRATION_MILLIS: Long = 3L * 60L * 60L * 1000L
+    const val EXPIRATION_MILLIS: Long = 1L * 60L * 60L * 1000L
 
     fun shouldExpire(
         listId: String,

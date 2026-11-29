@@ -8,6 +8,10 @@ data class ChangelogEntry(
 object AppChangelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            version = "v0.1.4",
+            notes = "• Skrócono czas automatycznego wygasania pustych oraz w pełni wykreślonych list z 3 godzin do 1 godziny."
+        ),
+        ChangelogEntry(
             version = "v0.1.3",
             notes = "• Ekran „Licencja GPLv3 i biblioteki” w Ustawieniach ze spisem użytych narzędzi, bibliotek oraz opisem i pełnym tekstem licencji GNU GPLv3."
         ),

@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.1.4
+- Skrócono domyślny czas wygasania pustych i całkowicie wykreślonych list z 3 godzin do 1 godziny (w trybie lokalnym oraz jako domyślny `EXPIRED_LIST_TTL=1h` w `docker-compose.yml` i serwerze v0.0.4, sprawdzane co 5 minut).
+
 ## v0.1.3
 - Ekran „Licencja GPLv3 i biblioteki” w Ustawieniach ze spisem narzędzi, bibliotek oraz pełnym opisem i tekstem licencji GNU GPLv3.
 - Dokumentacja licencyjna projektu (`LICENSE` GPLv3, `THIRD_PARTY_NOTICES.md` i sekcja w `README.md`).
