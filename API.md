@@ -37,6 +37,12 @@ Zakres: aplikacja Android (klient offline-first) + samohostowany serwer.
 - **Identyfikatory**: UUID v4 lub v7 (małe litery, format kanoniczny `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`). Identyfikatory pozycji (`item.id`), list (`list.id`) i mutacji (`mutation_id`) generuje klient.
 - **Znaczniki czasu**: format RFC 3339 w strefie UTC z precyzją co najmniej milisekundową, np. `2026-11-28T15:30:12.450Z`.
 - **Wersja synchronizacji (`version`)**: globalna (w ramach instancji/gospodarstwa), ściśle rosnąca liczba całkowita (`int64`, startująca od `1`, gdzie `0` oznacza stan początkowy przed pierwszą zmianą) nadawana **wyłącznie przez serwer** przy każdym zaakceptowanym zapisie.
+- **Wspólne gospodarstwo i stała lista domyślna `"Zakupy"`**:
+  - Domyślnie instancja działa w trybie jednego wspólnego gospodarstwa domowego (`HOUSEHOLD_SHARED=true`): wszyscy aktywni użytkownicy zaproszeni na serwer automatycznie współdzielą listy i widzą siebie w `members`.
+  - Serwer utrzymuje stałą domyślną listę o kanonicznym UUID `00000000-0000-4000-8000-000000000100` (`name: "Zakupy"`, `sort_order: 0`). Próba jej usunięcia (`list_delete`) jest odrzucana przez serwer kodem `FORBIDDEN`.
+- **Automatyczne wygasanie pozostałych list (3 h)**:
+  - Pozostałe listy (o `id != 00000000-0000-4000-8000-000000000100`) są automatycznie oznaczane jako usunięte (`deleted: true`, z nowym `version` i `updated_at = now`), jeśli nie mają żadnych aktywnych niewykreślonych pozycji (`deleted = 0 AND checked = 0`) **oraz** od ostatniej aktywności listy lub jakiejkolwiek jej pozycji (w tym usuniętych pozycji) minęły co najmniej 3 godziny.
+  - Po wygaszeniu serwer wysyła sygnał `sync_available` przez WebSocket (`origin_device_ids: []`), bez wysyłania zbędnego pusha FCM.
 - **Soft delete**: usunięte listy i pozycje pozostają w bazie serwera jako rekordy z `deleted: true` (tombstones), zaktualizowanym `updated_at` i nową wartością `version`, aby inne urządzenia mogły pobrać informację o usunięciu w delcie.
 
 ---
@@ -254,6 +260,28 @@ Realizuje zaproszenie: tworzy konto (dla `new_user`) oraz rejestruje urządzenie
     "platform": "android"
   },
   "device_token": "dev_live_7b3d1f9e5a2c48019d6e3f2a1c8b7d4e5f6a9012"
+}
+```
+
+---
+
+#### `POST /auth/logout`
+
+Wylogowuje bieżące urządzenie, natychmiast unieważniając powiązany `device_token` (kolejne wywołania zwrócą `401 TOKEN_REVOKED`).
+
+**Response `204 No Content`**
+
+---
+
+#### `POST /ws-ticket`
+
+Wystawia krótkożyjący (30 s), jednorazowy ticket uwierzytelniający dla połączenia WebSocket (alternatywa dla nagłówka `Authorization: Bearer ...`, przekazywana w nagłówku `X-WS-Ticket`).
+
+**Response `201 Created`**
+```json
+{
+  "ticket": "wst_...",
+  "expires_at": "2026-11-28T15:30:30.000Z"
 }
 ```
 
@@ -784,7 +812,7 @@ Zarówno WebSocket, jak i FCM służą wyłącznie jako **lekki sygnał wybudzaj
 }
 ```
 - `version`: najnowsza wersja dostępna na serwerze.
-- `origin_device_ids`: lista `device_id`, które wywołały zmiany w tym sygnale (zwykle 1 element).
+- `origin_device_ids`: lista `device_id`, które wywołały zmiany w tym sygnale (zwykle 1 element; pusta tablica `[]` dla zmian systemowych, takich jak automatyczne wygaszenie listy po 3 h).
 
 **Opcjonalna wiadomość klient -> serwer (`ack` / utrzymanie stanu)**:
 Klient nie musi wysyłać mutacji przez WS (wszystkie zapisy idą przez `POST /changes`). Może wysłać opcjonalne potwierdzenie lub standardowe ramki `Pong`.
@@ -892,8 +920,8 @@ Wszystkie błędy HTTP zwracają jednolitą strukturę JSON:
 
 Zamiast przyjmować arbitralne założenia przed pisaniem kodu, poniżej lista decyzji do doprecyzowania:
 
-1. **Jedna wspólna grupa czy wiele gospodarstw?**  
-   Czy jedna instancja samohostowanego serwera obsługuje zawsze jedno gospodarstwo domowe (wszyscy zaproszeni użytkownicy widzą te same listy), czy planujesz izolowane grupy/przestrzenie (`household_id`) na jednym serwerze?
+1. **Jedna wspólna grupa czy wiele gospodarstw?** *(Rozstrzygnięte)*  
+   Domyślnie jedna instancja obsługuje jedno wspólne gospodarstwo domowe (`HOUSEHOLD_SHARED=true`, a stała lista `"Zakupy"` `00000000-0000-4000-8000-000000000100` jest zawsze aktywna). Opcjonalnie zmienna `HOUSEHOLD_SHARED=false` włącza ścisłą izolację per lista (`list_members`).
 
 2. **Bootstrap pierwszego administratora i uprawnienia do zapraszania:**  
    - Czy pierwszy użytkownik (`admin`) ma być tworzony przez jednorazowy skrypt/komendę CLI serwera (np. `./server init-invite`), czy zmienną środowiskową przy pierwszym starcie?  
