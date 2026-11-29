@@ -11,12 +11,16 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import kotlin.math.max
+import kotlin.math.min
 
 enum class AppTheme(
     val label: String,
@@ -57,10 +61,27 @@ enum class AppTheme(
         previewBackground = Color(0xFF000000),
         previewSurface = Color(0xFF000000),
         previewAccent = Color(0xFFFFE600)
+    ),
+    CUSTOM(
+        label = "Własny",
+        description = "Twoja własna paleta kolorów z kreatora",
+        isLight = false,
+        previewBackground = Color(0xFF161822),
+        previewSurface = Color(0xFF232636),
+        previewAccent = Color(0xFF10B981)
     )
 }
 
+data class CustomThemeColors(
+    val backgroundArgb: Long = 0xFF161822L,
+    val surfaceArgb: Long = 0xFF232636L,
+    val primaryArgb: Long = 0xFF10B981L,
+    val textArgb: Long = 0xFFECEDF0L,
+    val secondaryArgb: Long = 0xFF38BDF8L
+)
+
 val LocalAppTheme = staticCompositionLocalOf { AppTheme.DARK }
+val LocalCustomThemeColors = staticCompositionLocalOf { CustomThemeColors() }
 
 private val DarkPalette: ColorScheme = darkColorScheme(
     primary = Color(0xFF6EA8FE),
@@ -150,6 +171,115 @@ private val HighContrastPalette: ColorScheme = darkColorScheme(
     onErrorContainer = Color(0xFFFFFFFF)
 )
 
+fun presetThemeColors(theme: AppTheme): CustomThemeColors = when (theme) {
+    AppTheme.DARK -> CustomThemeColors(
+        backgroundArgb = 0xFF121316L,
+        surfaceArgb = 0xFF22252DL,
+        primaryArgb = 0xFF6EA8FEL,
+        textArgb = 0xFFECEDF0L,
+        secondaryArgb = 0xFF8AB4D8L
+    )
+    AppTheme.LIGHT -> CustomThemeColors(
+        backgroundArgb = 0xFFF5F7FAL,
+        surfaceArgb = 0xFFE9EDF4L,
+        primaryArgb = 0xFF1D5FD6L,
+        textArgb = 0xFF14171CL,
+        secondaryArgb = 0xFF435B78L
+    )
+    AppTheme.AMOLED -> CustomThemeColors(
+        backgroundArgb = 0xFF000000L,
+        surfaceArgb = 0xFF111216L,
+        primaryArgb = 0xFF38BDF8L,
+        textArgb = 0xFFF3F4F6L,
+        secondaryArgb = 0xFF7DD3FCL
+    )
+    AppTheme.HIGH_CONTRAST -> CustomThemeColors(
+        backgroundArgb = 0xFF000000L,
+        surfaceArgb = 0xFF0D0D0DL,
+        primaryArgb = 0xFFFFE600L,
+        textArgb = 0xFFFFFFFFL,
+        secondaryArgb = 0xFF00F0FFL
+    )
+    AppTheme.CUSTOM -> CustomThemeColors()
+}
+
+fun contrastingOnColor(background: Color): Color =
+    if (background.luminance() > 0.42f) Color(0xFF111318) else Color(0xFFFFFFFF)
+
+fun contrastRatio(first: Color, second: Color): Float {
+    val l1 = first.luminance()
+    val l2 = second.luminance()
+    val lighter = max(l1, l2)
+    val darker = min(l1, l2)
+    return (lighter + 0.05f) / (darker + 0.05f)
+}
+
+fun buildCustomColorScheme(custom: CustomThemeColors): ColorScheme {
+    val bg = Color(custom.backgroundArgb)
+    val card = Color(custom.surfaceArgb)
+    val primary = Color(custom.primaryArgb)
+    val text = Color(custom.textArgb)
+    val secondary = Color(custom.secondaryArgb)
+    val isLight = bg.luminance() > 0.5f
+
+    val surface = lerp(bg, card, 0.42f)
+    val onSurfaceVariant = lerp(text, card, 0.30f)
+    val primaryContainer = lerp(card, primary, 0.28f)
+    val secondaryContainer = lerp(card, secondary, 0.26f)
+    val outline = lerp(card, text, 0.28f)
+
+    val error = if (isLight) Color(0xFFC62828) else Color(0xFFFF6B6B)
+    val onError = if (isLight) Color(0xFFFFFFFF) else Color(0xFF3E0007)
+    val errorContainer = if (isLight) Color(0xFFFFE5E5) else Color(0xFF5C1E22)
+    val onErrorContainer = if (isLight) Color(0xFF690005) else Color(0xFFFFDAD9)
+
+    return if (isLight) {
+        lightColorScheme(
+            primary = primary,
+            onPrimary = contrastingOnColor(primary),
+            primaryContainer = primaryContainer,
+            onPrimaryContainer = contrastingOnColor(primaryContainer),
+            secondary = secondary,
+            onSecondary = contrastingOnColor(secondary),
+            secondaryContainer = secondaryContainer,
+            onSecondaryContainer = contrastingOnColor(secondaryContainer),
+            background = bg,
+            onBackground = text,
+            surface = surface,
+            onSurface = text,
+            surfaceVariant = card,
+            onSurfaceVariant = onSurfaceVariant,
+            outline = outline,
+            error = error,
+            onError = onError,
+            errorContainer = errorContainer,
+            onErrorContainer = onErrorContainer
+        )
+    } else {
+        darkColorScheme(
+            primary = primary,
+            onPrimary = contrastingOnColor(primary),
+            primaryContainer = primaryContainer,
+            onPrimaryContainer = contrastingOnColor(primaryContainer),
+            secondary = secondary,
+            onSecondary = contrastingOnColor(secondary),
+            secondaryContainer = secondaryContainer,
+            onSecondaryContainer = contrastingOnColor(secondaryContainer),
+            background = bg,
+            onBackground = text,
+            surface = surface,
+            onSurface = text,
+            surfaceVariant = card,
+            onSurfaceVariant = onSurfaceVariant,
+            outline = outline,
+            error = error,
+            onError = onError,
+            errorContainer = errorContainer,
+            onErrorContainer = onErrorContainer
+        )
+    }
+}
+
 private val ShopListTypography = Typography(
     titleLarge = TextStyle(
         fontWeight = FontWeight.SemiBold,
@@ -179,16 +309,26 @@ private val ShopListTypography = Typography(
 )
 
 @Composable
-fun warningAccentColor(appTheme: AppTheme = LocalAppTheme.current): Color =
-    when (appTheme) {
+fun warningAccentColor(appTheme: AppTheme = LocalAppTheme.current): Color {
+    val customColors = LocalCustomThemeColors.current
+    return when (appTheme) {
         AppTheme.LIGHT -> Color(0xFFB45309)
         AppTheme.HIGH_CONTRAST -> Color(0xFFFFE600)
         AppTheme.DARK, AppTheme.AMOLED -> Color(0xFFFFC857)
+        AppTheme.CUSTOM -> {
+            if (Color(customColors.backgroundArgb).luminance() > 0.5f) {
+                Color(0xFFB45309)
+            } else {
+                Color(0xFFFFC857)
+            }
+        }
     }
+}
 
 @Composable
 fun ShopListTheme(
     appTheme: AppTheme = AppTheme.DARK,
+    customColors: CustomThemeColors = CustomThemeColors(),
     content: @Composable () -> Unit
 ) {
     val colorScheme = when (appTheme) {
@@ -196,6 +336,12 @@ fun ShopListTheme(
         AppTheme.LIGHT -> LightPalette
         AppTheme.AMOLED -> AmoledPalette
         AppTheme.HIGH_CONTRAST -> HighContrastPalette
+        AppTheme.CUSTOM -> buildCustomColorScheme(customColors)
+    }
+    val useLightSystemBars = if (appTheme == AppTheme.CUSTOM) {
+        Color(customColors.backgroundArgb).luminance() > 0.5f
+    } else {
+        appTheme.isLight
     }
 
     val view = LocalView.current
@@ -206,13 +352,16 @@ fun ShopListTheme(
                 window.statusBarColor = colorScheme.background.toArgb()
                 window.navigationBarColor = colorScheme.surface.toArgb()
                 val controller = WindowCompat.getInsetsController(window, view)
-                controller.isAppearanceLightStatusBars = appTheme.isLight
-                controller.isAppearanceLightNavigationBars = appTheme.isLight
+                controller.isAppearanceLightStatusBars = useLightSystemBars
+                controller.isAppearanceLightNavigationBars = useLightSystemBars
             }
         }
     }
 
-    CompositionLocalProvider(LocalAppTheme provides appTheme) {
+    CompositionLocalProvider(
+        LocalAppTheme provides appTheme,
+        LocalCustomThemeColors provides customColors
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = ShopListTypography,

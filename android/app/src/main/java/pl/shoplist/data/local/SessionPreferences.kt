@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import pl.shoplist.notifications.NotificationMode
 import pl.shoplist.ui.theme.AppTheme
+import pl.shoplist.ui.theme.CustomThemeColors
 
 enum class AppMode {
     UNSELECTED,
@@ -26,7 +27,9 @@ data class SessionConfig(
     val tokenRevoked: Boolean = false,
     val lastFcmToken: String? = null,
     val fcmTokenSynced: Boolean = false,
-    val notificationMode: NotificationMode = NotificationMode.SOUND
+    val notificationMode: NotificationMode = NotificationMode.SOUND,
+    val customThemeColors: CustomThemeColors = CustomThemeColors(),
+    val lastSeenVersionCode: Int = 0
 ) {
     val isAuthenticated: Boolean
         get() = appMode == AppMode.SERVER && !deviceToken.isNullOrBlank() && !tokenRevoked
@@ -56,6 +59,14 @@ class SessionPreferences(context: Context) {
         val rawMode2 = prefs.getString(KEY_NOTIFICATION_MODE, NotificationMode.SOUND.name)
         val notifMode = runCatching { NotificationMode.valueOf(rawMode2 ?: NotificationMode.SOUND.name) }
             .getOrDefault(NotificationMode.SOUND)
+        val defaults = CustomThemeColors()
+        val customTheme = CustomThemeColors(
+            backgroundArgb = prefs.getLong(KEY_CUSTOM_BG, defaults.backgroundArgb),
+            surfaceArgb = prefs.getLong(KEY_CUSTOM_SURFACE, defaults.surfaceArgb),
+            primaryArgb = prefs.getLong(KEY_CUSTOM_PRIMARY, defaults.primaryArgb),
+            textArgb = prefs.getLong(KEY_CUSTOM_TEXT, defaults.textArgb),
+            secondaryArgb = prefs.getLong(KEY_CUSTOM_SECONDARY, defaults.secondaryArgb)
+        )
         return SessionConfig(
             appMode = mode,
             appTheme = theme,
@@ -72,7 +83,9 @@ class SessionPreferences(context: Context) {
             tokenRevoked = prefs.getBoolean(KEY_TOKEN_REVOKED, false),
             lastFcmToken = prefs.getString(KEY_LAST_FCM_TOKEN, null),
             fcmTokenSynced = prefs.getBoolean(KEY_FCM_TOKEN_SYNCED, false),
-            notificationMode = notifMode
+            notificationMode = notifMode,
+            customThemeColors = customTheme,
+            lastSeenVersionCode = prefs.getInt(KEY_LAST_SEEN_VERSION_CODE, 0)
         )
     }
 
@@ -92,6 +105,28 @@ class SessionPreferences(context: Context) {
     fun setAppTheme(theme: AppTheme) {
         prefs.edit().putString(KEY_APP_THEME, theme.name).apply()
         _state.value = _state.value.copy(appTheme = theme)
+    }
+
+    fun setCustomThemeColors(colors: CustomThemeColors, selectCustomTheme: Boolean = true) {
+        val editor = prefs.edit()
+            .putLong(KEY_CUSTOM_BG, colors.backgroundArgb)
+            .putLong(KEY_CUSTOM_SURFACE, colors.surfaceArgb)
+            .putLong(KEY_CUSTOM_PRIMARY, colors.primaryArgb)
+            .putLong(KEY_CUSTOM_TEXT, colors.textArgb)
+            .putLong(KEY_CUSTOM_SECONDARY, colors.secondaryArgb)
+        if (selectCustomTheme) {
+            editor.putString(KEY_APP_THEME, AppTheme.CUSTOM.name)
+        }
+        editor.apply()
+        _state.value = _state.value.copy(
+            customThemeColors = colors,
+            appTheme = if (selectCustomTheme) AppTheme.CUSTOM else _state.value.appTheme
+        )
+    }
+
+    fun markVersionSeen(versionCode: Int) {
+        prefs.edit().putInt(KEY_LAST_SEEN_VERSION_CODE, versionCode).apply()
+        _state.value = _state.value.copy(lastSeenVersionCode = versionCode)
     }
 
     fun selectLocalOnlyMode() {
@@ -182,6 +217,12 @@ class SessionPreferences(context: Context) {
         private const val KEY_LAST_FCM_TOKEN = "last_fcm_token"
         private const val KEY_FCM_TOKEN_SYNCED = "fcm_token_synced"
         private const val KEY_NOTIFICATION_MODE = "notification_mode"
+        private const val KEY_CUSTOM_BG = "custom_theme_bg"
+        private const val KEY_CUSTOM_SURFACE = "custom_theme_surface"
+        private const val KEY_CUSTOM_PRIMARY = "custom_theme_primary"
+        private const val KEY_CUSTOM_TEXT = "custom_theme_text"
+        private const val KEY_CUSTOM_SECONDARY = "custom_theme_secondary"
+        private const val KEY_LAST_SEEN_VERSION_CODE = "last_seen_version_code"
 
         fun normalizeServerUrl(raw: String): String {
             val trimmed = raw.trim().trimEnd('/')

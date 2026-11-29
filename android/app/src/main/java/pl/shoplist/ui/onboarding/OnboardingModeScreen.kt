@@ -115,7 +115,7 @@ fun OnboardingModeScreen(
                 Spacer(modifier = Modifier.height(22.dp))
 
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AppTheme.entries.forEach { theme ->
+                    AppTheme.entries.filter { it != AppTheme.CUSTOM }.forEach { theme ->
                         ThemeOptionCard(
                             theme = theme,
                             selected = theme == selectedTheme,

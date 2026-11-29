@@ -159,6 +159,10 @@ class ShoppingListsViewModel(
         sessionPreferences.setAppTheme(theme)
     }
 
+    fun setCustomThemeColors(colors: pl.shoplist.ui.theme.CustomThemeColors) {
+        sessionPreferences.setCustomThemeColors(colors, selectCustomTheme = true)
+    }
+
     fun setNotificationMode(mode: NotificationMode) {
         sessionPreferences.setNotificationMode(mode)
     }

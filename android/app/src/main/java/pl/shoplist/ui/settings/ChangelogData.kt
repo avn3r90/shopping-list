@@ -1,0 +1,55 @@
+package pl.shoplist.ui.settings
+
+data class ChangelogEntry(
+    val version: String,
+    val notes: String
+)
+
+object AppChangelog {
+    val entries: List<ChangelogEntry> = listOf(
+        ChangelogEntry(
+            version = "v0.1.1",
+            notes = "• Kreator własnego motywu w Ustawieniach — wybierz własne kolory z podglądem na żywo.\n" +
+                "• Krótkie podsumowanie nowości wyświetlane przy pierwszym uruchomieniu nowej wersji."
+        ),
+        ChangelogEntry(
+            version = "v0.0.9",
+            notes = "• Przekreślanie i odsuwanie na prawo ukończonych list oraz automatyczne wygaszanie starych po 3 godzinach.\n" +
+                "• Domyślna lista „Zakupy” i możliwość tworzenia list prywatnych.\n" +
+                "• Wybór listy przy dodawaniu przepisu oraz scalanie pasujących składników.\n" +
+                "• Odznaczanie produktów gestem przesunięcia oraz szybsze odświeżanie listy podczas zakupów."
+        ),
+        ChangelogEntry(
+            version = "v0.0.6",
+            notes = "• Większe i czytelniejsze czcionki produktów oraz ilości na liście.\n" +
+                "• Zdjęcia dań przy wyszukiwaniu przepisów oraz wyróżnienie źródeł kolorami.\n" +
+                "• Animacje dodawania, wykreślania i importu składników z przepisów.\n" +
+                "• Dźwięk i wibracje przy zmianach na liście oraz wybór trybu powiadomień.\n" +
+                "• Uproszczony pasek statusu listy i historia zmian w Ustawieniach."
+        ),
+        ChangelogEntry(
+            version = "v0.0.5",
+            notes = "• Wyszukiwarka przepisów (AniaGotuje, Jadłonomia) z masowym dodawaniem składników.\n" +
+                "• Przelicznik porcji oraz odbieranie linków z innych aplikacji."
+        ),
+        ChangelogEntry(
+            version = "v0.0.4",
+            notes = "• Ekran Ustawień z możliwością zmiany trybu lokalnego na serwerowy."
+        ),
+        ChangelogEntry(
+            version = "v0.0.3",
+            notes = "• Powiadomienia push o zmianach na listach i ich grupowanie."
+        ),
+        ChangelogEntry(
+            version = "v0.0.2",
+            notes = "• Cztery motywy aplikacji: Ciemny, Jasny, AMOLED oraz Wysoki kontrast."
+        ),
+        ChangelogEntry(
+            version = "v0.0.1",
+            notes = "• Pierwsza wersja z trybem lokalnym i synchronizacją z własnym serwerem."
+        )
+    )
+
+    val latest: ChangelogEntry
+        get() = entries.first()
+}

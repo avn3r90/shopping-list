@@ -75,7 +75,8 @@ fun SettingsScreen(
     onCreateInvite: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onTestNotification: () -> Unit,
-    onSetNotificationMode: (NotificationMode) -> Unit = {}
+    onSetNotificationMode: (NotificationMode) -> Unit = {},
+    onOpenThemeCreator: () -> Unit = {}
 ) {
     val clipboard = LocalClipboardManager.current
     var showChangelog by remember { mutableStateOf(false) }
@@ -243,6 +244,12 @@ fun SettingsScreen(
                             )
                         }
                     }
+                    OutlinedButton(
+                        onClick = onOpenThemeCreator,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Otwórz kreator własnego motywu")
+                    }
                 }
             }
 
@@ -343,15 +350,15 @@ fun SettingsScreen(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    CHANGELOG_ENTRIES.forEach { (version, notes) ->
+                    AppChangelog.entries.forEach { entry ->
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = version,
+                                text = entry.version,
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = notes,
+                                text = entry.notes,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -413,21 +420,3 @@ fun SettingsScreen(
         )
     }
 }
-
-private val CHANGELOG_ENTRIES: List<Pair<String, String>> = listOf(
-    "v0.0.9" to "• Przekreślanie i odsuwanie na prawo ukończonych list oraz automatyczne wygaszanie starych po 3 godzinach.\n" +
-        "• Domyślna lista „Zakupy” i możliwość tworzenia list prywatnych.\n" +
-        "• Wybór listy przy dodawaniu przepisu oraz scalanie pasujących składników.\n" +
-        "• Odznaczanie produktów gestem przesunięcia oraz szybsze odświeżanie listy podczas zakupów.",
-    "v0.0.6" to "• Większe i czytelniejsze czcionki produktów oraz ilości na liście.\n" +
-        "• Zdjęcia dań przy wyszukiwaniu przepisów oraz wyróżnienie źródeł kolorami.\n" +
-        "• Animacje dodawania, wykreślania i importu składników z przepisów.\n" +
-        "• Dźwięk i wibracje przy zmianach na liście oraz wybór trybu powiadomień.\n" +
-        "• Uproszczony pasek statusu listy i historia zmian w Ustawieniach.",
-    "v0.0.5" to "• Wyszukiwarka przepisów (AniaGotuje, Jadłonomia) z masowym dodawaniem składników.\n" +
-        "• Przelicznik porcji oraz odbieranie linków z innych aplikacji.",
-    "v0.0.4" to "• Ekran Ustawień z możliwością zmiany trybu lokalnego na serwerowy.",
-    "v0.0.3" to "• Powiadomienia push o zmianach na listach i ich grupowanie.",
-    "v0.0.2" to "• Cztery motywy aplikacji: Ciemny, Jasny, AMOLED oraz Wysoki kontrast.",
-    "v0.0.1" to "• Pierwsza wersja z trybem lokalnym i synchronizacją z własnym serwerem."
-)

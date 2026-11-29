@@ -28,14 +28,20 @@ import pl.shoplist.ui.onboarding.OnboardingModeScreen
 import pl.shoplist.ui.recipes.RecipeDetailScreen
 import pl.shoplist.ui.recipes.RecipeSearchScreen
 import pl.shoplist.ui.recipes.RecipesViewModel
+import pl.shoplist.ui.settings.AppChangelog
 import pl.shoplist.ui.settings.SettingsScreen
 import pl.shoplist.ui.theme.ShopListTheme
+import pl.shoplist.ui.theme.ThemeCreatorScreen
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 class MainActivity : ComponentActivity() {
 
     private var pendingInviteToken by mutableStateOf<String?>(null)
     private var pendingSharedRecipeUrl by mutableStateOf<String?>(null)
     private var showServerAuthOverlay by mutableStateOf(false)
     private var showSettingsScreen by mutableStateOf(false)
+    private var showThemeCreatorScreen by mutableStateOf(false)
     private var showRecipeSearchScreen by mutableStateOf(false)
     private var showRecipeDetailScreen by mutableStateOf(false)
 
@@ -48,7 +54,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             val session by container.sessionPreferences.state.collectAsState()
 
-            ShopListTheme(appTheme = session.appTheme) {
+            ShopListTheme(
+                appTheme = session.appTheme,
+                customColors = session.customThemeColors
+            ) {
 
                 val listsViewModel: ShoppingListsViewModel = viewModel(
                     factory = ShoppingListsViewModel.Factory(
@@ -194,6 +203,17 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
+                    showThemeCreatorScreen -> {
+                        ThemeCreatorScreen(
+                            initialColors = session.customThemeColors,
+                            onBack = { showThemeCreatorScreen = false },
+                            onApply = { colors ->
+                                listsViewModel.setCustomThemeColors(colors)
+                                showThemeCreatorScreen = false
+                            }
+                        )
+                    }
+
                     showSettingsScreen -> {
                         SettingsScreen(
                             state = listsState,
@@ -217,7 +237,8 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             onTestNotification = listsViewModel::sendTestNotification,
-                            onSetNotificationMode = listsViewModel::setNotificationMode
+                            onSetNotificationMode = listsViewModel::setNotificationMode,
+                            onOpenThemeCreator = { showThemeCreatorScreen = true }
                         )
                     }
 
@@ -231,6 +252,26 @@ class MainActivity : ComponentActivity() {
                             bulkImportMessage = bulkImportBanner,
                             onConsumeBulkImportMessage = { bulkImportBanner = null }
                         )
+
+                        if (session.lastSeenVersionCode < BuildConfig.VERSION_CODE) {
+                            val latest = AppChangelog.latest
+                            AlertDialog(
+                                onDismissRequest = {
+                                    container.sessionPreferences.markVersionSeen(BuildConfig.VERSION_CODE)
+                                },
+                                title = { Text("Co nowego w ${latest.version}") },
+                                text = { Text(latest.notes) },
+                                confirmButton = {
+                                    TextButton(
+                                        onClick = {
+                                            container.sessionPreferences.markVersionSeen(BuildConfig.VERSION_CODE)
+                                        }
+                                    ) {
+                                        Text("OK")
+                                    }
+                                }
+                            )
+                        }
                     }
                 }
             }

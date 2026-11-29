@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.1.1
+- Kreator własnego motywu w Ustawieniach — wybierz własne kolory z podglądem na żywo.
+- Krótkie podsumowanie nowości wyświetlane przy pierwszym uruchomieniu nowej wersji.
+
 ## v0.0.9
 - Ukończone listy zakupów przekreślają się i przesuwają na prawą stronę paska.
 - Stała domyślna lista „Zakupy” oraz automatyczne czyszczenie pustych i wykreślonych list po 3 godzinach.
