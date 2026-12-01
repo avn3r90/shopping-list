@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.1.9
+- Drobne poprawki.
+
 ## v0.1.8
 - Osobne suwaki rozmiaru nazwy produktu oraz ilości na liście (skok co 1 pt).
 - Nick autora wyrównany do prawej w linii ilości oraz wyróżnienie Twojego nicku kolorem motywu.

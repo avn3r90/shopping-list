@@ -176,7 +176,7 @@ fun RecipeSearchScreen(
                     FilterChip(
                         selected = state.filterSite == null,
                         onClick = { viewModel.onFilterSiteChange(null) },
-                        label = { Text("Oba serwisy") }
+                        label = { Text("Wszystkie serwisy") }
                     )
                 }
                 items(RecipeSite.entries) { site ->
