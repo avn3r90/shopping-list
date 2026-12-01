@@ -23,10 +23,12 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -37,6 +39,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -59,6 +62,7 @@ import pl.shoplist.data.local.SessionConfig
 import pl.shoplist.data.remote.dto.CreateInviteResponse
 import pl.shoplist.data.sync.SyncStatus
 import pl.shoplist.data.sync.WsConnectionState
+import pl.shoplist.data.update.GitHubReleaseParser
 import pl.shoplist.notifications.NotificationMode
 import pl.shoplist.ui.lists.ShoppingListsUiState
 import pl.shoplist.ui.theme.AppTheme
@@ -83,7 +87,12 @@ fun SettingsScreen(
     onTestNotification: () -> Unit,
     onSetNotificationMode: (NotificationMode) -> Unit = {},
     onOpenThemeCreator: () -> Unit = {},
-    onOpenAboutAndLicenses: () -> Unit = {}
+    onOpenAboutAndLicenses: () -> Unit = {},
+    isCheckingUpdates: Boolean = false,
+    updateCheckStatusMessage: String? = null,
+    onToggleAutoUpdateCheck: (Boolean) -> Unit = {},
+    onCheckUpdatesNow: () -> Unit = {},
+    onDownloadUpdate: (String) -> Unit = {}
 ) {
     val clipboard = LocalClipboardManager.current
     var showChangelog by remember { mutableStateOf(false) }
@@ -375,6 +384,97 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Wyślij testowe powiadomienie")
+                    }
+                }
+            }
+
+            // 4. Aktualizacje aplikacji (GitHub)
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.SystemUpdate,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "Aktualizacje aplikacji",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Sprawdzaj w tle co 4 godziny",
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Text(
+                                text = "Powiadamia o nowych wydaniach na GitHubie",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = state.session.autoUpdateCheckEnabled,
+                            onCheckedChange = onToggleAutoUpdateCheck
+                        )
+                    }
+
+                    val pendingVer = state.session.availableUpdateVersion
+                    val pendingUrl = state.session.availableUpdateUrl
+                    val hasUpdate = !pendingVer.isNullOrBlank() &&
+                        !pendingUrl.isNullOrBlank() &&
+                        GitHubReleaseParser.isNewerVersion(pendingVer, BuildConfig.VERSION_NAME)
+
+                    if (hasUpdate) {
+                        Text(
+                            text = "Dostępna nowa wersja: v$pendingVer",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Button(
+                            onClick = { onDownloadUpdate(pendingUrl!!) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Pobierz v$pendingVer z GitHuba")
+                        }
+                    } else if (!updateCheckStatusMessage.isNullOrBlank()) {
+                        Text(
+                            text = updateCheckStatusMessage,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = onCheckUpdatesNow,
+                        enabled = !isCheckingUpdates,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (isCheckingUpdates) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Sprawdzanie...")
+                        } else {
+                            Text("Sprawdź aktualizacje teraz")
+                        }
                     }
                 }
             }

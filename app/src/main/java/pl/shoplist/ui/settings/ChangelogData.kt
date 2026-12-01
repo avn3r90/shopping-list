@@ -8,6 +8,11 @@ data class ChangelogEntry(
 object AppChangelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            version = "v0.1.7",
+            notes = "• Automatyczne sprawdzanie aktualizacji z GitHub Releases co 4 godziny oraz ręcznie w Ustawieniach.\n" +
+                "• Powiadomienie i okno w aplikacji z opisem zmian i przyciskiem pobrania nowej wersji."
+        ),
+        ChangelogEntry(
             version = "v0.1.6",
             notes = "• Suwak rozmiaru fontu w Ustawieniach (12–24 pt, regulacja co 1 pt) z podglądem na żywo.\n" +
                 "• Dodano obsługę przepisów z kwestiasmaku.com oraz rozkoszny.pl (wyszukiwarka i import składników)."

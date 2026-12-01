@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.1.7
+- Automatyczne sprawdzanie aktualizacji z GitHub Releases co 4 godziny (z możliwością wyłączenia lub ręcznego sprawdzenia w Ustawieniach).
+- Powiadomienie i okno w aplikacji z opisem zmian oraz bezpośrednim otwarciem pobrania z GitHuba.
+
 ## v0.1.6
 - Suwak rozmiaru fontu w Ustawieniach (12–24 pt, regulacja co 1 pt) z podglądem na żywo.
 - Obsługa przepisów z `kwestiasmaku.com` oraz `rozkoszny.pl` (wyszukiwanie, podgląd i import składników).

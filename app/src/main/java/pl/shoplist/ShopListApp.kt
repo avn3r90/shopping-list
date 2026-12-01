@@ -24,6 +24,7 @@ import pl.shoplist.data.repository.ShoppingRepository
 import pl.shoplist.data.sync.SyncEngine
 import pl.shoplist.data.sync.SyncScheduler
 import pl.shoplist.data.sync.WebSocketSyncManager
+import pl.shoplist.data.update.AppUpdateChecker
 import pl.shoplist.notifications.FcmTokenManager
 import pl.shoplist.notifications.NotificationHelper
 import pl.shoplist.notifications.SoundPlayer
@@ -37,6 +38,9 @@ class AppContainer(application: Application) {
     }
     val notificationHelper: NotificationHelper by lazy {
         NotificationHelper(application, database.memberDao(), sessionPreferences)
+    }
+    val appUpdateChecker: AppUpdateChecker by lazy {
+        AppUpdateChecker(application, sessionPreferences, notificationHelper)
     }
     val soundPlayer: SoundPlayer by lazy { SoundPlayer(application, sessionPreferences) }
     val fcmTokenManager: FcmTokenManager by lazy {
@@ -87,6 +91,7 @@ class ShopListApp : Application() {
         CrashHandler.install(this)
         container = AppContainer(this)
         runCatching { container.notificationHelper.ensureChannel() }
+        runCatching { container.appUpdateChecker.ensurePeriodicUpdateCheck() }
 
         runCatching {
             ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {

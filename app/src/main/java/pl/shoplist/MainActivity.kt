@@ -3,22 +3,30 @@ package pl.shoplist
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.launch
 import pl.shoplist.core.InviteLinkParser
 import pl.shoplist.data.local.AppMode
 import pl.shoplist.data.recipes.RecipeUrlValidator
+import pl.shoplist.data.update.GitHubReleaseParser
+import pl.shoplist.data.update.UpdateCheckResult
 import pl.shoplist.ui.auth.ServerAuthScreen
 import pl.shoplist.ui.auth.ServerAuthViewModel
 import pl.shoplist.ui.lists.ShoppingListsScreen
@@ -102,6 +110,9 @@ class MainActivity : ComponentActivity() {
 
                 val listsState by listsViewModel.uiState.collectAsState()
                 var bulkImportBanner by androidx.compose.runtime.remember { mutableStateOf<String?>(null) }
+                val updateScope = rememberCoroutineScope()
+                var isCheckingUpdates by androidx.compose.runtime.remember { mutableStateOf(false) }
+                var updateCheckStatusMessage by androidx.compose.runtime.remember { mutableStateOf<String?>(null) }
                 val recipesViewModel: RecipesViewModel = viewModel(
                     factory = RecipesViewModel.Factory(
                         recipeRepository = container.recipeRepository,
@@ -247,7 +258,30 @@ class MainActivity : ComponentActivity() {
                             onTestNotification = listsViewModel::sendTestNotification,
                             onSetNotificationMode = listsViewModel::setNotificationMode,
                             onOpenThemeCreator = { showThemeCreatorScreen = true },
-                            onOpenAboutAndLicenses = { showAboutLicensesScreen = true }
+                            onOpenAboutAndLicenses = { showAboutLicensesScreen = true },
+                            isCheckingUpdates = isCheckingUpdates,
+                            updateCheckStatusMessage = updateCheckStatusMessage,
+                            onToggleAutoUpdateCheck = { enabled ->
+                                container.appUpdateChecker.setAutoUpdateCheckEnabled(enabled)
+                            },
+                            onCheckUpdatesNow = {
+                                if (!isCheckingUpdates) {
+                                    isCheckingUpdates = true
+                                    updateCheckStatusMessage = null
+                                    updateScope.launch {
+                                        val res = container.appUpdateChecker.checkForUpdates(notifyUser = false)
+                                        updateCheckStatusMessage = when (res) {
+                                            is UpdateCheckResult.UpdateAvailable ->
+                                                "Dostępna nowa wersja: v${res.update.versionName}"
+                                            UpdateCheckResult.UpToDate ->
+                                                "Masz już najnowszą wersję (v${BuildConfig.VERSION_NAME})"
+                                            is UpdateCheckResult.Error -> res.message
+                                        }
+                                        isCheckingUpdates = false
+                                    }
+                                }
+                            },
+                            onDownloadUpdate = { url -> openTrustedUpdateUrl(url) }
                         )
                     }
 
@@ -271,10 +305,57 @@ class MainActivity : ComponentActivity() {
                                     container.sessionPreferences.markVersionSeen(BuildConfig.VERSION_CODE)
                                 }
                             )
+                        } else {
+                            val pendingVersion = session.availableUpdateVersion
+                            val pendingUrl = session.availableUpdateUrl
+                            if (!pendingVersion.isNullOrBlank() &&
+                                !pendingUrl.isNullOrBlank() &&
+                                GitHubReleaseParser.isNewerVersion(pendingVersion, BuildConfig.VERSION_NAME) &&
+                                pendingVersion != session.dismissedUpdateVersion
+                            ) {
+                                val notes = session.availableUpdateNotes?.takeIf { it.isNotBlank() }
+                                AlertDialog(
+                                    onDismissRequest = {
+                                        container.sessionPreferences.dismissAvailableUpdate(pendingVersion)
+                                    },
+                                    title = { Text("Dostępna nowa wersja v$pendingVersion") },
+                                    text = {
+                                        Text(
+                                            text = if (notes != null) {
+                                                "Aktualnie używasz v${BuildConfig.VERSION_NAME}.\n\n$notes"
+                                            } else {
+                                                "Aktualnie używasz v${BuildConfig.VERSION_NAME}. Możesz pobrać nową wersję z GitHuba."
+                                            }
+                                        )
+                                    },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            openTrustedUpdateUrl(pendingUrl)
+                                            container.sessionPreferences.dismissAvailableUpdate(pendingVersion)
+                                        }) {
+                                            Text("Pobierz z GitHuba")
+                                        }
+                                    },
+                                    dismissButton = {
+                                        TextButton(onClick = {
+                                            container.sessionPreferences.dismissAvailableUpdate(pendingVersion)
+                                        }) {
+                                            Text("Później")
+                                        }
+                                    }
+                                )
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+
+    private fun openTrustedUpdateUrl(url: String) {
+        if (!GitHubReleaseParser.isTrustedGitHubUrl(url)) return
+        runCatching {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         }
     }
 

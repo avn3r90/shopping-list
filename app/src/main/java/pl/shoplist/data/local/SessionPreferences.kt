@@ -30,7 +30,14 @@ data class SessionConfig(
     val notificationMode: NotificationMode = NotificationMode.SOUND,
     val customThemeColors: CustomThemeColors = CustomThemeColors(),
     val fontSizePt: Int = DEFAULT_FONT_SIZE_PT,
-    val lastSeenVersionCode: Int = 0
+    val lastSeenVersionCode: Int = 0,
+    val autoUpdateCheckEnabled: Boolean = true,
+    val availableUpdateVersion: String? = null,
+    val availableUpdateUrl: String? = null,
+    val availableUpdateNotes: String? = null,
+    val dismissedUpdateVersion: String? = null,
+    val lastNotifiedUpdateVersion: String? = null,
+    val lastUpdateCheckAtMillis: Long = 0L
 ) {
     val isAuthenticated: Boolean
         get() = appMode == AppMode.SERVER && !deviceToken.isNullOrBlank() && !tokenRevoked
@@ -94,7 +101,14 @@ class SessionPreferences(context: Context) {
             fontSizePt = SessionConfig.clampFontSizePt(
                 prefs.getInt(KEY_FONT_SIZE_PT, SessionConfig.DEFAULT_FONT_SIZE_PT)
             ),
-            lastSeenVersionCode = prefs.getInt(KEY_LAST_SEEN_VERSION_CODE, 0)
+            lastSeenVersionCode = prefs.getInt(KEY_LAST_SEEN_VERSION_CODE, 0),
+            autoUpdateCheckEnabled = prefs.getBoolean(KEY_AUTO_UPDATE_CHECK_ENABLED, true),
+            availableUpdateVersion = prefs.getString(KEY_AVAILABLE_UPDATE_VERSION, null),
+            availableUpdateUrl = prefs.getString(KEY_AVAILABLE_UPDATE_URL, null),
+            availableUpdateNotes = prefs.getString(KEY_AVAILABLE_UPDATE_NOTES, null),
+            dismissedUpdateVersion = prefs.getString(KEY_DISMISSED_UPDATE_VERSION, null),
+            lastNotifiedUpdateVersion = prefs.getString(KEY_LAST_NOTIFIED_UPDATE_VERSION, null),
+            lastUpdateCheckAtMillis = prefs.getLong(KEY_LAST_UPDATE_CHECK_AT_MILLIS, 0L)
         )
     }
 
@@ -142,6 +156,59 @@ class SessionPreferences(context: Context) {
     fun markVersionSeen(versionCode: Int) {
         prefs.edit().putInt(KEY_LAST_SEEN_VERSION_CODE, versionCode).apply()
         _state.value = _state.value.copy(lastSeenVersionCode = versionCode)
+    }
+
+    fun setAutoUpdateCheckEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_UPDATE_CHECK_ENABLED, enabled).apply()
+        _state.value = _state.value.copy(autoUpdateCheckEnabled = enabled)
+    }
+
+    fun recordUpdateCheckTimestamp(timestampMillis: Long) {
+        prefs.edit().putLong(KEY_LAST_UPDATE_CHECK_AT_MILLIS, timestampMillis).apply()
+        _state.value = _state.value.copy(lastUpdateCheckAtMillis = timestampMillis)
+    }
+
+    fun saveAvailableUpdate(
+        version: String,
+        url: String,
+        notes: String,
+        markNotified: Boolean
+    ) {
+        val editor = prefs.edit()
+            .putString(KEY_AVAILABLE_UPDATE_VERSION, version)
+            .putString(KEY_AVAILABLE_UPDATE_URL, url)
+            .putString(KEY_AVAILABLE_UPDATE_NOTES, notes)
+        val newNotified = if (markNotified) {
+            editor.putString(KEY_LAST_NOTIFIED_UPDATE_VERSION, version)
+            version
+        } else {
+            _state.value.lastNotifiedUpdateVersion
+        }
+        editor.apply()
+        _state.value = _state.value.copy(
+            availableUpdateVersion = version,
+            availableUpdateUrl = url,
+            availableUpdateNotes = notes,
+            lastNotifiedUpdateVersion = newNotified
+        )
+    }
+
+    fun clearAvailableUpdate() {
+        prefs.edit()
+            .remove(KEY_AVAILABLE_UPDATE_VERSION)
+            .remove(KEY_AVAILABLE_UPDATE_URL)
+            .remove(KEY_AVAILABLE_UPDATE_NOTES)
+            .apply()
+        _state.value = _state.value.copy(
+            availableUpdateVersion = null,
+            availableUpdateUrl = null,
+            availableUpdateNotes = null
+        )
+    }
+
+    fun dismissAvailableUpdate(version: String) {
+        prefs.edit().putString(KEY_DISMISSED_UPDATE_VERSION, version).apply()
+        _state.value = _state.value.copy(dismissedUpdateVersion = version)
     }
 
     fun selectLocalOnlyMode() {
@@ -239,6 +306,13 @@ class SessionPreferences(context: Context) {
         private const val KEY_CUSTOM_SECONDARY = "custom_theme_secondary"
         private const val KEY_FONT_SIZE_PT = "font_size_pt"
         private const val KEY_LAST_SEEN_VERSION_CODE = "last_seen_version_code"
+        private const val KEY_AUTO_UPDATE_CHECK_ENABLED = "auto_update_check_enabled"
+        private const val KEY_AVAILABLE_UPDATE_VERSION = "available_update_version"
+        private const val KEY_AVAILABLE_UPDATE_URL = "available_update_url"
+        private const val KEY_AVAILABLE_UPDATE_NOTES = "available_update_notes"
+        private const val KEY_DISMISSED_UPDATE_VERSION = "dismissed_update_version"
+        private const val KEY_LAST_NOTIFIED_UPDATE_VERSION = "last_notified_update_version"
+        private const val KEY_LAST_UPDATE_CHECK_AT_MILLIS = "last_update_check_at_millis"
 
         fun normalizeServerUrl(raw: String): String {
             val trimmed = raw.trim().trimEnd('/')

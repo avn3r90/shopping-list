@@ -54,6 +54,14 @@ class NotificationHelper(
             enableVibration = false,
             silent = true
         )
+        createChannelIfMissing(
+            manager = manager,
+            id = CHANNEL_ID_UPDATES,
+            name = "Aktualizacje aplikacji",
+            importance = NotificationManager.IMPORTANCE_DEFAULT,
+            enableVibration = false,
+            silent = true
+        )
     }
 
     private fun createChannelIfMissing(
@@ -164,11 +172,40 @@ class NotificationHelper(
         }
     }
 
+    fun notifyAppUpdateAvailable(versionName: String) {
+        if (!hasNotificationPermission()) return
+        ensureChannel()
+
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            NOTIFICATION_ID_UPDATE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID_UPDATES)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle("Dostępna aktualizacja v$versionName")
+            .setContentText("Otwórz aplikację, aby pobrać nową wersję z GitHuba.")
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+
+        runCatching {
+            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID_UPDATE, builder.build())
+        }
+    }
+
     companion object {
         const val CHANNEL_ID_SOUND = "shopping_updates_sound"
         const val CHANNEL_ID_VIBRATION = "shopping_updates_vibrate"
         const val CHANNEL_ID_SILENT = "shopping_updates_silent"
+        const val CHANNEL_ID_UPDATES = "shoplist_app_updates"
         const val GROUP_KEY = "shopping_updates_group"
         const val NOTIFICATION_ID = 1001
+        const val NOTIFICATION_ID_UPDATE = 2001
     }
 }
