@@ -53,5 +53,9 @@ class AppThemeTest {
         assertEquals(17f / 16f, fontScaleForPt(17), 0.0001f)
         assertEquals(SessionConfig.MIN_FONT_SIZE_PT, SessionConfig.clampFontSizePt(5))
         assertEquals(SessionConfig.MAX_FONT_SIZE_PT, SessionConfig.clampFontSizePt(40))
+        assertEquals(SessionConfig.MIN_ITEM_FONT_SIZE_PT, SessionConfig.clampItemFontSizePt(5))
+        assertEquals(SessionConfig.MAX_ITEM_FONT_SIZE_PT, SessionConfig.clampItemFontSizePt(40))
+        assertEquals(SessionConfig.MIN_QUANTITY_FONT_SIZE_PT, SessionConfig.clampQuantityFontSizePt(5))
+        assertEquals(SessionConfig.MAX_QUANTITY_FONT_SIZE_PT, SessionConfig.clampQuantityFontSizePt(40))
     }
 }

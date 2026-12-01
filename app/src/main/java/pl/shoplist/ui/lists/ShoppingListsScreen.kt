@@ -413,6 +413,9 @@ fun ShoppingListsScreen(
                             ShoppingItemCard(
                                 item = item,
                                 isServerMode = state.session.appMode == AppMode.SERVER,
+                                currentUserId = state.session.userId,
+                                itemFontSizePt = state.session.itemFontSizePt,
+                                quantityFontSizePt = state.session.quantityFontSizePt,
                                 highlightIndex = highlightIndices[item.id],
                                 modifier = Modifier.animateItemPlacement(
                                     spring(
@@ -445,6 +448,9 @@ fun ShoppingListsScreen(
                                         ShoppingItemCard(
                                             item = item,
                                             isServerMode = state.session.appMode == AppMode.SERVER,
+                                            currentUserId = state.session.userId,
+                                            itemFontSizePt = state.session.itemFontSizePt,
+                                            quantityFontSizePt = state.session.quantityFontSizePt,
                                             highlightIndex = highlightIndices[item.id],
                                             modifier = Modifier.animateItemPlacement(
                                                 spring(
@@ -748,6 +754,9 @@ private fun ListSelectorChip(
 private fun ShoppingItemCard(
     item: ShoppingItem,
     isServerMode: Boolean,
+    currentUserId: String,
+    itemFontSizePt: Int,
+    quantityFontSizePt: Int,
     highlightIndex: Int?,
     modifier: Modifier = Modifier,
     onToggle: () -> Unit,
@@ -931,8 +940,8 @@ private fun ShoppingItemCard(
                 Text(
                     text = item.name,
                     style = MaterialTheme.typography.bodyLarge.copy(
-                        fontSize = 19.sp,
-                        lineHeight = 25.sp,
+                        fontSize = itemFontSizePt.sp,
+                        lineHeight = (itemFontSizePt + 6).sp,
                         fontWeight = if (item.checked) FontWeight.Normal else FontWeight.SemiBold,
                         textDecoration = if (item.checked) TextDecoration.LineThrough else TextDecoration.None
                     ),
@@ -945,26 +954,58 @@ private fun ShoppingItemCard(
                     overflow = TextOverflow.Ellipsis
                 )
 
-                val metaParts = buildList {
+                val leftParts = buildList {
                     if (!item.quantity.isNullOrBlank()) add(item.quantity)
-                    if (isServerMode && !item.authorName.isNullOrBlank()) add(item.authorName)
                     if (isServerMode && item.pendingSync) add("czeka na sync")
                 }
-                if (metaParts.isNotEmpty()) {
+                val authorNick = if (isServerMode && !item.authorName.isNullOrBlank()) item.authorName else null
+                val isMyNick = item.updatedByUserId == currentUserId
+
+                if (leftParts.isNotEmpty() || authorNick != null) {
                     Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = metaParts.joinToString(" • "),
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 15.sp,
-                            lineHeight = 20.sp,
-                            fontWeight = FontWeight.Medium
-                        ),
-                        color = if (isServerMode && item.pendingSync) {
-                            warningAccentColor()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (leftParts.isNotEmpty()) {
+                            Text(
+                                text = leftParts.joinToString(" • "),
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = quantityFontSizePt.sp,
+                                    lineHeight = (quantityFontSizePt + 5).sp,
+                                    fontWeight = FontWeight.Medium
+                                ),
+                                color = if (isServerMode && item.pendingSync) {
+                                    warningAccentColor()
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                            Spacer(modifier = Modifier.weight(1f))
                         }
-                    )
+
+                        if (authorNick != null) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = authorNick,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = quantityFontSizePt.sp,
+                                    lineHeight = (quantityFontSizePt + 5).sp,
+                                    fontWeight = if (isMyNick) FontWeight.SemiBold else FontWeight.Medium
+                                ),
+                                color = if (isMyNick) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
             }
 

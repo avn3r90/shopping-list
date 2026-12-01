@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.1.8
+- Osobne suwaki rozmiaru nazwy produktu oraz ilości na liście (skok co 1 pt).
+- Nick autora wyrównany do prawej w linii ilości oraz wyróżnienie Twojego nicku kolorem motywu.
+- Podpisane wydania release APK (`shoplist-v0.1.8.apk` bez `-debug`).
+
 ## v0.1.7
 - Automatyczne sprawdzanie aktualizacji z GitHub Releases co 4 godziny (z możliwością wyłączenia lub ręcznego sprawdzenia w Ustawieniach).
 - Powiadomienie i okno w aplikacji z opisem zmian oraz bezpośrednim otwarciem pobrania z GitHuba.

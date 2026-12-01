@@ -163,6 +163,14 @@ class ShoppingListsViewModel(
         sessionPreferences.setFontSizePt(fontSizePt)
     }
 
+    fun setItemFontSizePt(fontSizePt: Int) {
+        sessionPreferences.setItemFontSizePt(fontSizePt)
+    }
+
+    fun setQuantityFontSizePt(fontSizePt: Int) {
+        sessionPreferences.setQuantityFontSizePt(fontSizePt)
+    }
+
     fun setCustomThemeColors(colors: pl.shoplist.ui.theme.CustomThemeColors) {
         sessionPreferences.setCustomThemeColors(colors, selectCustomTheme = true)
     }

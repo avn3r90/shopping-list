@@ -30,6 +30,8 @@ data class SessionConfig(
     val notificationMode: NotificationMode = NotificationMode.SOUND,
     val customThemeColors: CustomThemeColors = CustomThemeColors(),
     val fontSizePt: Int = DEFAULT_FONT_SIZE_PT,
+    val itemFontSizePt: Int = DEFAULT_ITEM_FONT_SIZE_PT,
+    val quantityFontSizePt: Int = DEFAULT_QUANTITY_FONT_SIZE_PT,
     val lastSeenVersionCode: Int = 0,
     val autoUpdateCheckEnabled: Boolean = true,
     val availableUpdateVersion: String? = null,
@@ -52,8 +54,16 @@ data class SessionConfig(
         const val MIN_FONT_SIZE_PT = 12
         const val MAX_FONT_SIZE_PT = 24
         const val DEFAULT_FONT_SIZE_PT = 16
+        const val MIN_ITEM_FONT_SIZE_PT = 14
+        const val MAX_ITEM_FONT_SIZE_PT = 28
+        const val DEFAULT_ITEM_FONT_SIZE_PT = 19
+        const val MIN_QUANTITY_FONT_SIZE_PT = 11
+        const val MAX_QUANTITY_FONT_SIZE_PT = 22
+        const val DEFAULT_QUANTITY_FONT_SIZE_PT = 15
 
         fun clampFontSizePt(pt: Int): Int = pt.coerceIn(MIN_FONT_SIZE_PT, MAX_FONT_SIZE_PT)
+        fun clampItemFontSizePt(pt: Int): Int = pt.coerceIn(MIN_ITEM_FONT_SIZE_PT, MAX_ITEM_FONT_SIZE_PT)
+        fun clampQuantityFontSizePt(pt: Int): Int = pt.coerceIn(MIN_QUANTITY_FONT_SIZE_PT, MAX_QUANTITY_FONT_SIZE_PT)
     }
 }
 
@@ -101,6 +111,12 @@ class SessionPreferences(context: Context) {
             fontSizePt = SessionConfig.clampFontSizePt(
                 prefs.getInt(KEY_FONT_SIZE_PT, SessionConfig.DEFAULT_FONT_SIZE_PT)
             ),
+            itemFontSizePt = SessionConfig.clampItemFontSizePt(
+                prefs.getInt(KEY_ITEM_FONT_SIZE_PT, SessionConfig.DEFAULT_ITEM_FONT_SIZE_PT)
+            ),
+            quantityFontSizePt = SessionConfig.clampQuantityFontSizePt(
+                prefs.getInt(KEY_QUANTITY_FONT_SIZE_PT, SessionConfig.DEFAULT_QUANTITY_FONT_SIZE_PT)
+            ),
             lastSeenVersionCode = prefs.getInt(KEY_LAST_SEEN_VERSION_CODE, 0),
             autoUpdateCheckEnabled = prefs.getBoolean(KEY_AUTO_UPDATE_CHECK_ENABLED, true),
             availableUpdateVersion = prefs.getString(KEY_AVAILABLE_UPDATE_VERSION, null),
@@ -134,6 +150,18 @@ class SessionPreferences(context: Context) {
         val clamped = SessionConfig.clampFontSizePt(fontSizePt)
         prefs.edit().putInt(KEY_FONT_SIZE_PT, clamped).apply()
         _state.value = _state.value.copy(fontSizePt = clamped)
+    }
+
+    fun setItemFontSizePt(fontSizePt: Int) {
+        val clamped = SessionConfig.clampItemFontSizePt(fontSizePt)
+        prefs.edit().putInt(KEY_ITEM_FONT_SIZE_PT, clamped).apply()
+        _state.value = _state.value.copy(itemFontSizePt = clamped)
+    }
+
+    fun setQuantityFontSizePt(fontSizePt: Int) {
+        val clamped = SessionConfig.clampQuantityFontSizePt(fontSizePt)
+        prefs.edit().putInt(KEY_QUANTITY_FONT_SIZE_PT, clamped).apply()
+        _state.value = _state.value.copy(quantityFontSizePt = clamped)
     }
 
     fun setCustomThemeColors(colors: CustomThemeColors, selectCustomTheme: Boolean = true) {
@@ -305,6 +333,8 @@ class SessionPreferences(context: Context) {
         private const val KEY_CUSTOM_TEXT = "custom_theme_text"
         private const val KEY_CUSTOM_SECONDARY = "custom_theme_secondary"
         private const val KEY_FONT_SIZE_PT = "font_size_pt"
+        private const val KEY_ITEM_FONT_SIZE_PT = "item_font_size_pt"
+        private const val KEY_QUANTITY_FONT_SIZE_PT = "quantity_font_size_pt"
         private const val KEY_LAST_SEEN_VERSION_CODE = "last_seen_version_code"
         private const val KEY_AUTO_UPDATE_CHECK_ENABLED = "auto_update_check_enabled"
         private const val KEY_AVAILABLE_UPDATE_VERSION = "available_update_version"

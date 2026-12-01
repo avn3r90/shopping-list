@@ -242,6 +242,8 @@ class MainActivity : ComponentActivity() {
                             onBack = { showSettingsScreen = false },
                             onSelectTheme = listsViewModel::setAppTheme,
                             onSetFontSizePt = listsViewModel::setFontSizePt,
+                            onSetItemFontSizePt = listsViewModel::setItemFontSizePt,
+                            onSetQuantityFontSizePt = listsViewModel::setQuantityFontSizePt,
                             onConnectServer = { showServerAuthOverlay = true },
                             onSwitchToLocal = listsViewModel::switchToLocalOnlyMode,
                             onReopenOnboarding = {

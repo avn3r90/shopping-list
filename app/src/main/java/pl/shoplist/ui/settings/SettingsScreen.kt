@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import pl.shoplist.BuildConfig
 import pl.shoplist.data.local.AppMode
@@ -78,6 +79,8 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onSelectTheme: (AppTheme) -> Unit,
     onSetFontSizePt: (Int) -> Unit = {},
+    onSetItemFontSizePt: (Int) -> Unit = {},
+    onSetQuantityFontSizePt: (Int) -> Unit = {},
     onConnectServer: () -> Unit,
     onSwitchToLocal: () -> Unit,
     onReopenOnboarding: () -> Unit,
@@ -269,55 +272,41 @@ fun SettingsScreen(
 
                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
-                    val currentFontPt = state.session.fontSizePt
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (currentFontPt == SessionConfig.DEFAULT_FONT_SIZE_PT) {
-                                "Rozmiar fontu: $currentFontPt pt (domyślny)"
-                            } else {
-                                "Rozmiar fontu: $currentFontPt pt"
-                            },
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                        if (currentFontPt != SessionConfig.DEFAULT_FONT_SIZE_PT) {
-                            TextButton(
-                                onClick = { onSetFontSizePt(SessionConfig.DEFAULT_FONT_SIZE_PT) }
-                            ) {
-                                Text("Domyślny")
-                            }
-                        }
-                    }
-
-                    Slider(
-                        value = currentFontPt.toFloat(),
-                        onValueChange = { onSetFontSizePt(it.roundToInt()) },
-                        valueRange = SessionConfig.MIN_FONT_SIZE_PT.toFloat()..SessionConfig.MAX_FONT_SIZE_PT.toFloat(),
-                        steps = SessionConfig.MAX_FONT_SIZE_PT - SessionConfig.MIN_FONT_SIZE_PT - 1
+                    FontSizeSliderControl(
+                        label = "Rozmiar fontu interfejsu",
+                        valuePt = state.session.fontSizePt,
+                        minPt = SessionConfig.MIN_FONT_SIZE_PT,
+                        maxPt = SessionConfig.MAX_FONT_SIZE_PT,
+                        defaultPt = SessionConfig.DEFAULT_FONT_SIZE_PT,
+                        previewText = "Tekst w interfejsie",
+                        onValueChange = onSetFontSizePt
                     )
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "${SessionConfig.MIN_FONT_SIZE_PT} pt",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "Przykładowy produkt • 2 szt.",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
-                        )
-                        Text(
-                            text = "${SessionConfig.MAX_FONT_SIZE_PT} pt",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
+
+                    FontSizeSliderControl(
+                        label = "Rozmiar nazwy produktu",
+                        valuePt = state.session.itemFontSizePt,
+                        minPt = SessionConfig.MIN_ITEM_FONT_SIZE_PT,
+                        maxPt = SessionConfig.MAX_ITEM_FONT_SIZE_PT,
+                        defaultPt = SessionConfig.DEFAULT_ITEM_FONT_SIZE_PT,
+                        previewText = "Mleko owsiane",
+                        previewSp = state.session.itemFontSizePt,
+                        onValueChange = onSetItemFontSizePt
+                    )
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
+
+                    FontSizeSliderControl(
+                        label = "Rozmiar ilości produktu",
+                        valuePt = state.session.quantityFontSizePt,
+                        minPt = SessionConfig.MIN_QUANTITY_FONT_SIZE_PT,
+                        maxPt = SessionConfig.MAX_QUANTITY_FONT_SIZE_PT,
+                        defaultPt = SessionConfig.DEFAULT_QUANTITY_FONT_SIZE_PT,
+                        previewText = "2 opakowania • 1 l",
+                        previewSp = state.session.quantityFontSizePt,
+                        onValueChange = onSetQuantityFontSizePt
+                    )
                 }
             }
 
@@ -600,4 +589,71 @@ fun ChangelogDialog(
             }
         }
     )
+}
+
+@Composable
+private fun FontSizeSliderControl(
+    label: String,
+    valuePt: Int,
+    minPt: Int,
+    maxPt: Int,
+    defaultPt: Int,
+    previewText: String,
+    previewSp: Int? = null,
+    onValueChange: (Int) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = if (valuePt == defaultPt) {
+                "$label: $valuePt pt (domyślny)"
+            } else {
+                "$label: $valuePt pt"
+            },
+            style = MaterialTheme.typography.labelLarge
+        )
+        if (valuePt != defaultPt) {
+            TextButton(onClick = { onValueChange(defaultPt) }) {
+                Text("Domyślny")
+            }
+        }
+    }
+
+    Slider(
+        value = valuePt.toFloat(),
+        onValueChange = { onValueChange(it.roundToInt()) },
+        valueRange = minPt.toFloat()..maxPt.toFloat(),
+        steps = maxPt - minPt - 1
+    )
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "$minPt pt",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = previewText,
+            style = if (previewSp != null) {
+                MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = previewSp.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            } else {
+                MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+            }
+        )
+        Text(
+            text = "$maxPt pt",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }
