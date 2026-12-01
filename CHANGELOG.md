@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.1.5
+- Możliwość przypinania list, aby nie były automatycznie usuwane.
+- Stałe położenie głównej listy „Zakupy” oraz przycisku „+ Nowa” zaraz za nią.
+- Automatyczne usuwanie pustych i w pełni wykreślonych list w trybie lokalnym.
+
 ## v0.1.4
 - Skrócono domyślny czas wygasania pustych i całkowicie wykreślonych list z 3 godzin do 1 godziny (w trybie lokalnym oraz jako domyślny `EXPIRED_LIST_TTL=1h` w `docker-compose.yml` i serwerze v0.0.4, sprawdzane co 5 minut).
 

@@ -97,12 +97,13 @@ class OutboxPlannerTest {
     }
 
     @Test
-    fun `planListUpsert serializes is_private flag`() {
+    fun `planListUpsert serializes is_private and is_pinned flags`() {
         val list = ShoppingListEntity(
             id = "list-priv",
             name = "Moja prywatna",
             sortOrder = 2,
             isPrivate = true,
+            isPinned = true,
             updatedAt = "2026-11-29T09:00:00.000Z",
             updatedByUserId = "user-1",
             updatedByDeviceId = "dev-1",
@@ -115,5 +116,6 @@ class OutboxPlannerTest {
         assertTrue(mutation.payloadJson.contains("\"name\":\"Moja prywatna\""))
         assertTrue(mutation.payloadJson.contains("\"sort_order\":2"))
         assertTrue(mutation.payloadJson.contains("\"is_private\":true"))
+        assertTrue(mutation.payloadJson.contains("\"is_pinned\":true"))
     }
 }

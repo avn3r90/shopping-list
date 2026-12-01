@@ -13,7 +13,9 @@ data class ListUpsertPayload(
     @SerializedName("sort_order")
     val sortOrder: Int,
     @SerializedName("is_private")
-    val isPrivate: Boolean = false
+    val isPrivate: Boolean = false,
+    @SerializedName("is_pinned")
+    val isPinned: Boolean = false
 )
 
 data class ItemUpsertPayload(
@@ -52,7 +54,8 @@ object OutboxPlanner {
                 ListUpsertPayload(
                     name = list.name,
                     sortOrder = list.sortOrder,
-                    isPrivate = list.isPrivate
+                    isPrivate = list.isPrivate,
+                    isPinned = list.isPinned
                 )
             ),
             createdAt = nowMillis

@@ -13,6 +13,8 @@ data class ShoppingListEntity(
     val sortOrder: Int = 0,
     @ColumnInfo(name = "is_private")
     val isPrivate: Boolean = false,
+    @ColumnInfo(name = "is_pinned")
+    val isPinned: Boolean = false,
     val deleted: Boolean = false,
     @ColumnInfo(name = "updated_at")
     val updatedAt: String,

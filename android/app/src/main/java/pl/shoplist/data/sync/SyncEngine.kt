@@ -326,6 +326,7 @@ private fun ShoppingListDto.toEntity(pendingSync: Boolean): ShoppingListEntity =
         name = name,
         sortOrder = sortOrder,
         isPrivate = isPrivate,
+        isPinned = isPinned,
         deleted = deleted,
         updatedAt = updatedAt,
         updatedByUserId = updatedByUserId,

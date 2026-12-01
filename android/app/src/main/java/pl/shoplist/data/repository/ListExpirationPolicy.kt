@@ -19,9 +19,10 @@ object ListExpirationPolicy {
         listUpdatedAtIso: String,
         uncheckedItemCount: Int,
         latestItemUpdatedAtIso: String?,
-        nowMillis: Long
+        nowMillis: Long,
+        isPinned: Boolean = false
     ): Boolean {
-        if (listId == DEFAULT_SHOPPING_LIST_ID) return false
+        if (listId == DEFAULT_SHOPPING_LIST_ID || isPinned) return false
         if (uncheckedItemCount > 0) return false
         val listMillis = TimeUtil.parseUtcIsoMillis(listUpdatedAtIso) ?: return false
         val itemMillis = latestItemUpdatedAtIso?.let(TimeUtil::parseUtcIsoMillis)

@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -238,6 +239,21 @@ fun ShoppingListsScreen(
                                     }
                                 )
                                 if (state.selectedList?.isDefaultList != true) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                if (state.selectedList?.isPinned == true) {
+                                                    "Odepnij listę"
+                                                } else {
+                                                    "Przypnij listę"
+                                                }
+                                            )
+                                        },
+                                        onClick = {
+                                            showMenu = false
+                                            viewModel.toggleCurrentListPinned()
+                                        }
+                                    )
                                     DropdownMenuItem(
                                         text = { Text("Usuń tę listę") },
                                         onClick = {
@@ -603,59 +619,29 @@ private fun ListSelectorRow(
     onSelectList: (String) -> Unit,
     onAddListClick: () -> Unit
 ) {
+    val defaultList = lists.firstOrNull { it.isDefaultList }
+    val otherLists = lists.filterNot { it.isDefaultList }
+
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        items(lists, key = { it.id }) { list ->
-            val selected = list.id == selectedListId
-            val completed = list.isCompleted
-            val label = if (list.uncheckedCount > 0) {
-                "${list.name} (${list.uncheckedCount})"
-            } else {
-                list.name
-            }
-            FilterChip(
-                selected = selected,
-                onClick = { onSelectList(list.id) },
-                leadingIcon = if (list.isPrivate) {
-                    {
-                        Icon(
-                            imageVector = Icons.Default.Lock,
-                            contentDescription = "Lista prywatna",
-                            modifier = Modifier.size(16.dp)
+        if (defaultList != null) {
+            item(key = defaultList.id) {
+                ListSelectorChip(
+                    list = defaultList,
+                    selected = defaultList.id == selectedListId,
+                    modifier = Modifier.animateItemPlacement(
+                        spring(
+                            dampingRatio = Spring.DampingRatioLowBouncy,
+                            stiffness = Spring.StiffnessMediumLow
                         )
-                    }
-                } else null,
-                modifier = Modifier.animateItemPlacement(
-                    spring(
-                        dampingRatio = Spring.DampingRatioLowBouncy,
-                        stiffness = Spring.StiffnessMediumLow
-                    )
-                ),
-                label = {
-                    Text(
-                        text = label,
-                        fontSize = 16.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        textDecoration = if (completed) TextDecoration.LineThrough else TextDecoration.None,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    labelColor = if (completed) {
-                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
+                    ),
+                    onClick = { onSelectList(defaultList.id) }
                 )
-            )
+            }
         }
         item(key = "add_list_chip") {
             FilterChip(
@@ -677,7 +663,84 @@ private fun ListSelectorRow(
                 }
             )
         }
+        items(otherLists, key = { it.id }) { list ->
+            ListSelectorChip(
+                list = list,
+                selected = list.id == selectedListId,
+                modifier = Modifier.animateItemPlacement(
+                    spring(
+                        dampingRatio = Spring.DampingRatioLowBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ),
+                onClick = { onSelectList(list.id) }
+            )
+        }
     }
+}
+
+@Composable
+private fun ListSelectorChip(
+    list: ShoppingListSummary,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val completed = list.isCompleted && !list.isDefaultList
+    val label = if (list.uncheckedCount > 0) {
+        "${list.name} (${list.uncheckedCount})"
+    } else {
+        list.name
+    }
+    val hasIcons = list.isPinned || list.isPrivate
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        leadingIcon = if (hasIcons) {
+            {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (list.isPinned) {
+                        Icon(
+                            imageVector = Icons.Default.PushPin,
+                            contentDescription = "Lista przypięta",
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
+                    if (list.isPrivate) {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = "Lista prywatna",
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
+                }
+            }
+        } else null,
+        modifier = modifier,
+        label = {
+            Text(
+                text = label,
+                fontSize = 16.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                textDecoration = if (completed) TextDecoration.LineThrough else TextDecoration.None,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            labelColor = if (completed) {
+                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            }
+        )
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

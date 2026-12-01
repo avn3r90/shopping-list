@@ -28,15 +28,26 @@ class ShoppingModelsTest {
     }
 
     @Test
-    fun `sortedCompletedLast moves completed lists to the end while keeping relative order`() {
+    fun `sortedCompletedLast moves completed lists to the end while keeping default Zakupy first`() {
+        val completedDefault = ShoppingListSummary(
+            DEFAULT_SHOPPING_LIST_ID,
+            DEFAULT_SHOPPING_LIST_NAME,
+            0,
+            uncheckedCount = 0,
+            totalCount = 2,
+            pendingSync = false
+        )
         val completed1 = ShoppingListSummary("c1", "Apteka", 0, uncheckedCount = 0, totalCount = 2, pendingSync = false)
-        val active1 = ShoppingListSummary("a1", "Zakupy", 1, uncheckedCount = 3, totalCount = 5, pendingSync = false)
+        val active1 = ShoppingListSummary("a1", "Zakupy 2", 1, uncheckedCount = 3, totalCount = 5, pendingSync = false)
         val empty = ShoppingListSummary("e1", "Nowa pusta", 2, uncheckedCount = 0, totalCount = 0, pendingSync = false)
         val completed2 = ShoppingListSummary("c2", "Budowlany", 3, uncheckedCount = 0, totalCount = 1, pendingSync = false)
         val active2 = ShoppingListSummary("a2", "Weekend", 4, uncheckedCount = 1, totalCount = 1, pendingSync = false)
 
-        val result = listOf(completed1, active1, empty, completed2, active2).sortedCompletedLast()
+        val result = listOf(completed1, active1, completedDefault, empty, completed2, active2).sortedCompletedLast()
 
-        assertEquals(listOf("a1", "e1", "a2", "c1", "c2"), result.map { it.id })
+        assertEquals(
+            listOf(DEFAULT_SHOPPING_LIST_ID, "a1", "e1", "a2", "c1", "c2"),
+            result.map { it.id }
+        )
     }
 }

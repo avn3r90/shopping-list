@@ -257,6 +257,20 @@ class ShoppingListsViewModel(
         }
     }
 
+    fun toggleCurrentListPinned() {
+        val list = uiState.value.selectedList ?: return
+        if (list.isDefaultList) return
+        viewModelScope.launch {
+            val pinned = repository.toggleListPinned(list.id)
+            val msg = if (pinned) {
+                "Przypięto listę „${list.name}” (nie zniknie automatycznie)"
+            } else {
+                "Odpięto listę „${list.name}”"
+            }
+            _events.emit(ShoppingUiEvent.Message(msg))
+        }
+    }
+
     fun deleteCurrentList() {
         val list = uiState.value.selectedList ?: return
         if (list.isDefaultList) return

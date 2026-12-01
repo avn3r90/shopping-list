@@ -41,7 +41,8 @@ class RoomShoppingRepository(
                     uncheckedCount = row.uncheckedCount,
                     totalCount = row.totalCount,
                     pendingSync = row.pendingSync,
-                    isPrivate = row.isPrivate
+                    isPrivate = row.isPrivate,
+                    isPinned = row.isPinned
                 )
             }
         }
@@ -124,6 +125,33 @@ class RoomShoppingRepository(
             }
         }
         if (serverMode) onLocalMutationRecorded()
+    }
+
+    override suspend fun toggleListPinned(listId: String): Boolean {
+        if (listId == DEFAULT_SHOPPING_LIST_ID) return true
+        val session = sessionPreferences.state.value
+        val serverMode = isServerMode()
+        val now = TimeUtil.nowUtcIso()
+        var newPinned = false
+
+        db.withTransaction {
+            val existing = listDao.getById(listId) ?: return@withTransaction
+            newPinned = !existing.isPinned
+            val updated = existing.copy(
+                isPinned = newPinned,
+                updatedAt = now,
+                updatedByUserId = session.userId,
+                updatedByDeviceId = session.deviceId,
+                pendingSync = serverMode
+            )
+            listDao.upsert(updated)
+            if (serverMode) {
+                outboxDao.deleteForEntity(listId)
+                outboxDao.insert(OutboxPlanner.planListUpsert(updated))
+            }
+        }
+        if (serverMode) onLocalMutationRecorded()
+        return newPinned
     }
 
     override suspend fun deleteList(listId: String) {
@@ -395,7 +423,8 @@ class RoomShoppingRepository(
                         listUpdatedAtIso = list.updatedAt,
                         uncheckedItemCount = uncheckedCount,
                         latestItemUpdatedAtIso = latestItemAt,
-                        nowMillis = nowMillis
+                        nowMillis = nowMillis,
+                        isPinned = list.isPinned
                     )
                 ) {
                     listDao.upsert(

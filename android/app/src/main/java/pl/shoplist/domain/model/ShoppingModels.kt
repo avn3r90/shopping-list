@@ -10,7 +10,8 @@ data class ShoppingListSummary(
     val uncheckedCount: Int,
     val totalCount: Int,
     val pendingSync: Boolean,
-    val isPrivate: Boolean = false
+    val isPrivate: Boolean = false,
+    val isPinned: Boolean = false
 ) {
     /** True for the permanent default list that must never auto-expire or be deleted. */
     val isDefaultList: Boolean
@@ -21,9 +22,18 @@ data class ShoppingListSummary(
         get() = totalCount > 0 && uncheckedCount == 0
 }
 
-/** Moves completed lists to the right while preserving relative order within each group. */
+/**
+ * Keeps the default "Zakupy" list first on the left, followed by active/empty lists,
+ * and moves other completed lists to the right while preserving relative order.
+ */
 fun List<ShoppingListSummary>.sortedCompletedLast(): List<ShoppingListSummary> =
-    sortedBy { it.isCompleted }
+    sortedBy {
+        when {
+            it.isDefaultList -> 0
+            !it.isCompleted -> 1
+            else -> 2
+        }
+    }
 
 data class ShoppingItem(
     val id: String,

@@ -13,6 +13,7 @@ interface ShoppingRepository {
 
     suspend fun createList(name: String, isPrivate: Boolean = false): String
     suspend fun renameList(listId: String, name: String)
+    suspend fun toggleListPinned(listId: String): Boolean
     suspend fun deleteList(listId: String)
 
     suspend fun addItem(listId: String, name: String, quantity: String?): String

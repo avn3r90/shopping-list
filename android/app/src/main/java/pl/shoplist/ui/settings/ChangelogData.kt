@@ -8,6 +8,12 @@ data class ChangelogEntry(
 object AppChangelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            version = "v0.1.5",
+            notes = "• Możliwość przypięcia dowolnej listy, aby nie znikała automatycznie.\n" +
+                "• Główna lista „Zakupy” zawsze pierwsza oraz stałe miejsce przycisku „+ Nowa” zaraz za nią.\n" +
+                "• Automatyczne czyszczenie pustych i całkowicie wykreślonych list w trybie lokalnym."
+        ),
+        ChangelogEntry(
             version = "v0.1.4",
             notes = "• Skrócono czas automatycznego wygasania pustych oraz w pełni wykreślonych list z 3 godzin do 1 godziny."
         ),
