@@ -1,35 +1,26 @@
-# Wspólne Listy Zakupów (`shopping-list`)
+# Wspólne Listy Zakupów — Klient Android (shopping-list)
 
-Offline-first aplikacja na Androida oraz samohostowany serwer synchronizacji według kontraktu [API.md](./API.md).
+Offline-first aplikacja na Androida (Kotlin, Jetpack Compose, Material 3, Room, OkHttp/Retrofit, WorkManager, FCM) zgodna z kontraktem [API.md](./API.md).
+
+> Część serwerowa projektu znajduje się w osobnym repozytorium: **http://git.ez/fi9o/shopping-list-server**
 
 ## Struktura repozytorium
 
-- `android/` — klient Android (Kotlin, Jetpack Compose, Material 3 z kreatorem motywów, Room, OkHttp/Retrofit, WorkManager, FCM)
-- `server/` — samohostowany serwer (Go, SQLite, WebSocket)
-- `API.md` — kontrakt REST / WebSocket / FCM
-- `CHANGELOG.md` — historia zmian kolejnych wydań
-- `LICENSE` — pełny tekst licencji GNU GPL v3.0
-- `THIRD_PARTY_NOTICES.md` — spis narzędzi, bibliotek i ich licencji
+- pp/ — kod źródłowy klienta Android
+- API.md — wspólny kontrakt REST / WebSocket / FCM (utrzymywany w zgodzie z shopping-list-server)
+- CHANGELOG.md — historia zmian kolejnych wydań
+- LICENSE — pełny tekst licencji GNU GPL v3.0
+- THIRD_PARTY_NOTICES.md — spis narzędzi, bibliotek i ich licencji
 
 ## Licencja (GNU GPLv3)
 
-Projekt jest wolnym oprogramowaniem udostępnianym na licencji **GNU General Public License v3.0 (GPLv3)** — zobacz [LICENSE](./LICENSE):
-- Możesz używać, analizować, modyfikować i rozpowszechniać kod oraz binarki w dowolnym celu.
-- Wszelkie rozpowszechniane modyfikacje lub prace pochodne muszą być udostępniane na tej samej licencji GPLv3 wraz z pełnym kodem źródłowym i informacją o wprowadzonych zmianach.
-- Oprogramowanie dostarczane jest bez jakiejkolwiek gwarancji („tak jak jest”).
+Projekt jest wolnym oprogramowaniem udostępnianym na licencji **GNU General Public License v3.0 (GPLv3)** — zobacz [LICENSE](./LICENSE).
+Szczegółowy spis wykorzystanych bibliotek i narzędzi znajduje się w [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) oraz w samej aplikacji w **Ustawienia → Licencja GPLv3 i biblioteki**.
 
-Szczegółowy spis wykorzystanych bibliotek i narzędzi wraz z wersjami i licencjami znajduje się w [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) oraz w samej aplikacji w **Ustawienia → Licencja GPLv3 i biblioteki**.
+## Kompilacja lokalna i testy
 
-## Wersjonowanie projektu
-
-- Każde wydanie aplikacji Android posiada tag `vX.Y.Z` oraz załączony plik APK w sekcji **Releases** na `git.ez`.
-- Gotowe statyczne binarki serwera dla Linux (`amd64`, `arm64`, `armv7` — w tym Raspberry Pi Zero 2) znajdują się bezpośrednio w `server/` oraz w domyślnym `server/Dockerfile` (`alpine:3.21`).
-
-## Kompilacja lokalna i testy Androida
-
-```bash
-cd android
+`ash
 ./gradlew testDebugUnitTest assembleDebug
-```
+`
 
-Plik APK: `android/app/build/outputs/apk/debug/app-debug.apk`.
+Plik APK: pp/build/outputs/apk/debug/app-debug.apk.

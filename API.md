@@ -42,7 +42,7 @@ Zakres: aplikacja Android (klient offline-first) + samohostowany serwer.
   - Klient może utworzyć **listę prywatną** (`is_private: true` w mutacji `list_upsert`), która — nawet w trybie `HOUSEHOLD_SHARED=true` — należy wyłącznie do twórcy i jest widoczna tylko na wszystkich jego własnych urządzeniach (`link_device`). Pozostali domownicy nie dostają jej w `GET /sync`, nie mogą jej modyfikować ani nie otrzymują dla niej powiadomień WS/FCM.
   - Serwer utrzymuje stałą domyślną listę o kanonicznym UUID `00000000-0000-4000-8000-000000000100` (`name: "Zakupy"`, `sort_order: 0`, `is_private: false`). Próba jej usunięcia (`list_delete`) lub ustawienia `is_private: true` jest odrzucana przez serwer kodem `FORBIDDEN`.
 - **Automatyczne wygasanie pozostałych list (1 h)**:
-  - Pozostałe listy — zarówno współdzielone, jak i prywatne (wszystkie o `id != 00000000-0000-4000-8000-000000000100`) — są automatycznie oznaczane jako usunięte (`deleted: true`, z nowym `version` i `updated_at = now`), jeśli nie mają żadnych aktywnych niewykreślonych pozycji (`deleted = 0 AND checked = 0`) **oraz** od ostatniej aktywności listy lub jakiejkolwiek jej pozycji (w tym usuniętych pozycji) minęła co najmniej 1 godzina (sprawdzane co 5 minut).
+  - Pozostałe listy nieprzypięte (`is_pinned: false`) — zarówno współdzielone, jak i prywatne (wszystkie o `id != 00000000-0000-4000-8000-000000000100`) — są automatycznie oznaczane jako usunięte (`deleted: true`, z nowym `version` i `updated_at = now`), jeśli nie mają żadnych aktywnych niewykreślonych pozycji (`deleted = 0 AND checked = 0`) **oraz** od ostatniej aktywności listy lub jakiejkolwiek jej pozycji (w tym usuniętych pozycji) minęła co najmniej 1 godzina (sprawdzane co 5 minut). Listy przypięte (`is_pinned: true`) są chronione przed automatycznym wygaszaniem.
   - Po wygaszeniu serwer wysyła sygnał `sync_available` przez WebSocket (`origin_device_ids: []`) do członków wygaszonych list, bez wysyłania zbędnego pusha FCM.
 - **Soft delete**: usunięte listy i pozycje pozostają w bazie serwera jako rekordy z `deleted: true` (tombstones), zaktualizowanym `updated_at` i nową wartością `version`, aby inne urządzenia mogły pobrać informację o usunięciu w delcie.
 
@@ -94,6 +94,7 @@ Zakres: aplikacja Android (klient offline-first) + samohostowany serwer.
 | `name` | `string` | Nazwa listy (np. `"Zakupy codzienne"`), 1–80 znaków. |
 | `sort_order` | `int` | Pozycja na liście w UI (domyślnie `0`). |
 | `is_private` | `boolean` | Czy lista jest prywatna (domyślnie `false`; widoczna tylko na urządzeniach twórcy). |
+| `is_pinned` | `boolean` | Czy lista jest przypięta (domyślnie `false`; chroniona przed automatycznym wygaszaniem po 1 h). |
 | `deleted` | `boolean` | Flaga soft delete. |
 | `updated_at` | `datetime` | Czas ostatniej modyfikacji (UTC, używany w LWW). |
 | `updated_by_user_id` | `uuid` | Kto ostatnio zmodyfikował rekord. |
@@ -409,6 +410,7 @@ Aby uniknąć niespójności przy paginacji w trakcie napływu nowych zmian, ser
       "name": "Zakupy sobotnie",
       "sort_order": 0,
       "is_private": false,
+      "is_pinned": false,
       "deleted": false,
       "updated_at": "2026-11-28T15:31:00.000Z",
       "updated_by_user_id": "22222222-2222-4222-8222-222222222222",
@@ -441,7 +443,7 @@ Aby uniknąć niespójności przy paginacji w trakcie napływu nowych zmian, ser
 Przesyła paczkę lokalnych mutacji wykonanych offline/online. Serwer przetwarza mutacje w kolejności w tablicy w ramach transakcji (lub atomowo per mutacja przy zachowaniu porządku), egzekwuje idempotencję przez `mutation_id` oraz rozstrzyga konflikty metodą **last-write-wins (LWW)** na poziomie pojedynczej encji (`ShoppingList` lub `ShoppingItem`).
 
 **Obsługiwane typy mutacji (`type`)**:
-- `list_upsert` — utworzenie lub aktualizacja listy (`name`, `sort_order`, opcjonalnie `is_private` typu `boolean` — przy utworzeniu domyślnie `false`; pominięcie `is_private` przy edycji istniejącej listy zachowuje jej dotychczasową widoczność; próba zmiany `is_private` po utworzeniu jest odrzucana kodem `VALIDATION_ERROR`, a ustawienie `is_private: true` dla domyślnej listy `"Zakupy"` kodem `FORBIDDEN`; `deleted: false`).
+- `list_upsert` — utworzenie lub aktualizacja listy (`name`, `sort_order`, opcjonalnie `is_private` typu `boolean` — przy utworzeniu domyślnie `false`; pominięcie `is_private` przy edycji istniejącej listy zachowuje jej dotychczasową widoczność; próba zmiany `is_private` po utworzeniu jest odrzucana kodem `VALIDATION_ERROR`, a ustawienie `is_private: true` dla domyślnej listy `"Zakupy"` kodem `FORBIDDEN`; opcjonalnie `is_pinned` typu `boolean` — przy utworzeniu domyślnie `false`, przy edycji pominięcie zachowuje dotychczasową wartość, a podanie `true`/`false` przypina lub odpina listę; `deleted: false`).
 - `list_delete` — soft delete listy (`deleted: true`).
 - `item_upsert` — utworzenie lub pełna aktualizacja pozycji (`list_id`, `name`, `quantity`, `checked`, `deleted: false`).
 - `item_delete` — soft delete pozycji (`list_id`, `deleted: true`).

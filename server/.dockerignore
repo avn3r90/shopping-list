@@ -1,6 +1,0 @@
-data/
-*.db
-*.db-wal
-*.db-shm
-.env
-firebase-service-account.json
