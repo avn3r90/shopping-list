@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.1.10
+- Systemowy przycisk „Wstecz” zamyka ekrany podrzędne zamiast wychodzić do ekranu głównego systemu.
+- Ekran listy zakupów pozostaje na górze po odhaczeniu pozycji.
+- Odznaczanie produktów działa wyłącznie przez tapnięcie kółeczka lub przesunięcie w bok.
+
 ## v0.1.9
 - Drobne poprawki.
 

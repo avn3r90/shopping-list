@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -155,6 +156,27 @@ class MainActivity : ComponentActivity() {
                         )
                         showRecipeDetailScreen = true
                     }
+                }
+
+                BackHandler(enabled = showSettingsScreen) {
+                    showSettingsScreen = false
+                }
+                BackHandler(enabled = showThemeCreatorScreen) {
+                    showThemeCreatorScreen = false
+                }
+                BackHandler(enabled = showAboutLicensesScreen) {
+                    showAboutLicensesScreen = false
+                }
+                BackHandler(enabled = showRecipeSearchScreen) {
+                    showRecipeSearchScreen = false
+                }
+                BackHandler(enabled = showRecipeDetailScreen) {
+                    showRecipeDetailScreen = false
+                    recipesViewModel.closeRecipeDetail()
+                }
+                BackHandler(enabled = showServerAuthOverlay) {
+                    showServerAuthOverlay = false
+                    pendingInviteToken = null
                 }
 
                 when {

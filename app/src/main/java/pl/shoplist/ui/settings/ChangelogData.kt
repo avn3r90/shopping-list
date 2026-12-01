@@ -8,6 +8,12 @@ data class ChangelogEntry(
 object AppChangelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            version = "v0.1.10",
+            notes = "• Systemowy przycisk „Wstecz” zamyka podstrony zamiast wychodzić z aplikacji.\n" +
+                "• Ekran listy pozostaje na górze po odhaczeniu pozycji.\n" +
+                "• Odznaczanie produktów działa wyłącznie po tapnięciu w kółeczko lub przesunięciu do boku."
+        ),
+        ChangelogEntry(
             version = "v0.1.9",
             notes = "• Drobne poprawki interfejsu."
         ),

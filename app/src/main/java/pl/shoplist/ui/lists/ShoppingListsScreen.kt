@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -404,7 +405,21 @@ fun ShoppingListsScreen(
                 if (unchecked.isEmpty() && checked.isEmpty()) {
                     EmptyItemsPlaceholder()
                 } else {
+                    val listState = rememberLazyListState()
+                    var pendingScrollRestore by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+
+                    LaunchedEffect(unchecked.size, checked.size) {
+                        val restore = pendingScrollRestore
+                        if (restore != null) {
+                            pendingScrollRestore = null
+                            val totalCount = listState.layoutInfo.totalItemsCount
+                            val targetIdx = if (totalCount > 0) restore.first.coerceIn(0, totalCount - 1) else 0
+                            listState.scrollToItem(targetIdx, restore.second)
+                        }
+                    }
+
                     LazyColumn(
+                        state = listState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -423,7 +438,11 @@ fun ShoppingListsScreen(
                                         stiffness = Spring.StiffnessMediumLow
                                     )
                                 ),
-                                onToggle = { viewModel.toggleItemChecked(item.id); soundPlayer?.play() },
+                                onToggle = {
+                                    pendingScrollRestore = listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+                                    viewModel.toggleItemChecked(item.id)
+                                    soundPlayer?.play()
+                                },
                                 onEdit = { editingItem = item },
                                 onDelete = { viewModel.deleteItem(item) }
                             )
@@ -458,7 +477,11 @@ fun ShoppingListsScreen(
                                                     stiffness = Spring.StiffnessMediumLow
                                                 )
                                             ),
-                                            onToggle = { viewModel.toggleItemChecked(item.id); soundPlayer?.play() },
+                                            onToggle = {
+                                                pendingScrollRestore = listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+                                                viewModel.toggleItemChecked(item.id)
+                                                soundPlayer?.play()
+                                            },
                                             onEdit = { editingItem = item },
                                             onDelete = { viewModel.deleteItem(item) }
                                         )
@@ -895,9 +918,7 @@ private fun ShoppingItemCard(
         }
     ) {
         Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(enabled = !isDeleting, onClick = onToggle),
+            modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
             border = if (glowAlpha.value > 0.02f) {
                 BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = glowAlpha.value))
@@ -910,27 +931,35 @@ private fun ShoppingItemCard(
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = if (item.checked) {
-                    Icons.Default.CheckCircle
-                } else {
-                    Icons.Default.RadioButtonUnchecked
-                },
-                contentDescription = if (item.checked) "Kupione" else "Do kupienia",
-                tint = if (item.checked) {
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
-                } else {
-                    MaterialTheme.colorScheme.primary
-                },
+            Box(
                 modifier = Modifier
-                    .size(28.dp)
-                    .graphicsLayer {
-                        scaleX = checkIconScale
-                        scaleY = checkIconScale
-                    }
-            )
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .clickable(enabled = !isDeleting, onClick = onToggle),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (item.checked) {
+                        Icons.Default.CheckCircle
+                    } else {
+                        Icons.Default.RadioButtonUnchecked
+                    },
+                    contentDescription = if (item.checked) "Kupione" else "Do kupienia",
+                    tint = if (item.checked) {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    },
+                    modifier = Modifier
+                        .size(28.dp)
+                        .graphicsLayer {
+                            scaleX = checkIconScale
+                            scaleY = checkIconScale
+                        }
+                )
+            }
 
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(6.dp))
 
             Column(
                 modifier = Modifier

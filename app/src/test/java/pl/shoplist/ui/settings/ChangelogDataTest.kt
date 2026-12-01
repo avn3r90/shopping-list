@@ -18,8 +18,8 @@ class ChangelogDataTest {
     fun `recentEntries returns last 3 releases ordered newest first`() {
         val recent = AppChangelog.recentEntries(3)
         assertEquals(3, recent.size)
-        assertEquals("v0.1.9", recent[0].version)
-        assertEquals("v0.1.8", recent[1].version)
-        assertEquals("v0.1.7", recent[2].version)
+        assertEquals("v0.1.10", recent[0].version)
+        assertEquals("v0.1.9", recent[1].version)
+        assertEquals("v0.1.8", recent[2].version)
     }
 }
