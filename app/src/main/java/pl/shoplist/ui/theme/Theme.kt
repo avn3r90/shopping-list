@@ -331,6 +331,63 @@ fun warningAccentColor(appTheme: AppTheme = LocalAppTheme.current): Color {
 fun fontScaleForPt(fontSizePt: Int): Float =
     SessionConfig.clampFontSizePt(fontSizePt) / SessionConfig.DEFAULT_FONT_SIZE_PT.toFloat()
 
+private val DarkOtherAuthorPalette = listOf(
+    Color(0xFF4ADE80),
+    Color(0xFFFF8A65),
+    Color(0xFFFBBF24),
+    Color(0xFFC084FC),
+    Color(0xFF2DD4BF),
+    Color(0xFFF472B6),
+    Color(0xFFA3E635),
+    Color(0xFFFB7185)
+)
+
+private val LightOtherAuthorPalette = listOf(
+    Color(0xFF15803D),
+    Color(0xFFC2410C),
+    Color(0xFFB45309),
+    Color(0xFF7E22CE),
+    Color(0xFF0F766E),
+    Color(0xFFBE185D),
+    Color(0xFF4D7C0F),
+    Color(0xFFBE123C)
+)
+
+private fun colorSquaredDistance(a: Color, b: Color): Float {
+    val dr = a.red - b.red
+    val dg = a.green - b.green
+    val db = a.blue - b.blue
+    return dr * dr + dg * dg + db * db
+}
+
+/**
+ * Returns a distinct readable color for [authorId].
+ * Current user gets [primaryColor]; other users get distinct palette colors
+ * that never collide with [primaryColor] or each other (when listed in [otherAuthorIds]).
+ */
+fun authorNickColor(
+    authorId: String,
+    currentUserId: String,
+    primaryColor: Color,
+    isLightBackground: Boolean,
+    otherAuthorIds: List<String> = emptyList()
+): Color {
+    if (authorId == currentUserId) return primaryColor
+
+    val basePalette = if (isLightBackground) LightOtherAuthorPalette else DarkOtherAuthorPalette
+    val distinctPalette = basePalette
+        .filter { colorSquaredDistance(it, primaryColor) >= 0.14f }
+        .ifEmpty { basePalette }
+
+    val idx = otherAuthorIds.indexOf(authorId)
+    val chosenIdx = if (idx >= 0) {
+        idx % distinctPalette.size
+    } else {
+        (authorId.hashCode() and 0x7fffffff) % distinctPalette.size
+    }
+    return distinctPalette[chosenIdx]
+}
+
 @Composable
 fun ShopListTheme(
     appTheme: AppTheme = AppTheme.DARK,

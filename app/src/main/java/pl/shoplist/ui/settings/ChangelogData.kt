@@ -8,6 +8,10 @@ data class ChangelogEntry(
 object AppChangelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            version = "v0.1.11",
+            notes = "• Wyraźne, unikalne kolory nicków wszystkich domowników na liście zakupów (bez powtórzeń z Twoim kolorem)."
+        ),
+        ChangelogEntry(
             version = "v0.1.10",
             notes = "• Systemowy przycisk „Wstecz” zamyka podstrony zamiast wychodzić z aplikacji.\n" +
                 "• Ekran listy pozostaje na górze po odhaczeniu pozycji.\n" +

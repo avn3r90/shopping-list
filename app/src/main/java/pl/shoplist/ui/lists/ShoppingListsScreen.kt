@@ -99,6 +99,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
@@ -113,6 +114,7 @@ import pl.shoplist.data.sync.WsConnectionState
 import pl.shoplist.domain.model.ShoppingItem
 import pl.shoplist.domain.model.ShoppingListSummary
 import pl.shoplist.notifications.SoundPlayer
+import pl.shoplist.ui.theme.authorNickColor
 import pl.shoplist.ui.theme.warningAccentColor
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -407,6 +409,13 @@ fun ShoppingListsScreen(
                 } else {
                     val listState = rememberLazyListState()
                     var pendingScrollRestore by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+                    val otherAuthorIds = remember(unchecked, checked, state.session.userId) {
+                        (unchecked + checked)
+                            .map { it.updatedByUserId }
+                            .filter { it != state.session.userId }
+                            .distinct()
+                            .sorted()
+                    }
 
                     LaunchedEffect(unchecked.size, checked.size) {
                         val restore = pendingScrollRestore
@@ -429,6 +438,7 @@ fun ShoppingListsScreen(
                                 item = item,
                                 isServerMode = state.session.appMode == AppMode.SERVER,
                                 currentUserId = state.session.userId,
+                                otherAuthorIds = otherAuthorIds,
                                 itemFontSizePt = state.session.itemFontSizePt,
                                 quantityFontSizePt = state.session.quantityFontSizePt,
                                 highlightIndex = highlightIndices[item.id],
@@ -468,6 +478,7 @@ fun ShoppingListsScreen(
                                             item = item,
                                             isServerMode = state.session.appMode == AppMode.SERVER,
                                             currentUserId = state.session.userId,
+                                            otherAuthorIds = otherAuthorIds,
                                             itemFontSizePt = state.session.itemFontSizePt,
                                             quantityFontSizePt = state.session.quantityFontSizePt,
                                             highlightIndex = highlightIndices[item.id],
@@ -778,6 +789,7 @@ private fun ShoppingItemCard(
     item: ShoppingItem,
     isServerMode: Boolean,
     currentUserId: String,
+    otherAuthorIds: List<String>,
     itemFontSizePt: Int,
     quantityFontSizePt: Int,
     highlightIndex: Int?,
@@ -988,7 +1000,6 @@ private fun ShoppingItemCard(
                     if (isServerMode && item.pendingSync) add("czeka na sync")
                 }
                 val authorNick = if (isServerMode && !item.authorName.isNullOrBlank()) item.authorName else null
-                val isMyNick = item.updatedByUserId == currentUserId
 
                 if (leftParts.isNotEmpty() || authorNick != null) {
                     Spacer(modifier = Modifier.height(2.dp))
@@ -1019,18 +1030,22 @@ private fun ShoppingItemCard(
 
                         if (authorNick != null) {
                             Spacer(modifier = Modifier.width(8.dp))
+                            val isLightBg = MaterialTheme.colorScheme.background.luminance() > 0.5f
+                            val nickColor = authorNickColor(
+                                authorId = item.updatedByUserId,
+                                currentUserId = currentUserId,
+                                primaryColor = MaterialTheme.colorScheme.primary,
+                                isLightBackground = isLightBg,
+                                otherAuthorIds = otherAuthorIds
+                            )
                             Text(
                                 text = authorNick,
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     fontSize = quantityFontSizePt.sp,
                                     lineHeight = (quantityFontSizePt + 5).sp,
-                                    fontWeight = if (isMyNick) FontWeight.SemiBold else FontWeight.Medium
+                                    fontWeight = FontWeight.SemiBold
                                 ),
-                                color = if (isMyNick) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
+                                color = nickColor,
                                 maxLines = 1
                             )
                         }

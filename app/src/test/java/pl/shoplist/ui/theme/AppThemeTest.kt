@@ -58,4 +58,19 @@ class AppThemeTest {
         assertEquals(SessionConfig.MIN_QUANTITY_FONT_SIZE_PT, SessionConfig.clampQuantityFontSizePt(5))
         assertEquals(SessionConfig.MAX_QUANTITY_FONT_SIZE_PT, SessionConfig.clampQuantityFontSizePt(40))
     }
+
+    @Test
+    fun `authorNickColor assigns distinct colors to current user and other users`() {
+        val primary = Color(0xFF4ADE80) // matches first dark palette color
+        val others = listOf("u2", "u3", "u4")
+
+        val myColor = authorNickColor("u1", "u1", primary, isLightBackground = false, otherAuthorIds = others)
+        assertEquals(primary, myColor)
+
+        val otherColors = others.map { id ->
+            authorNickColor(id, "u1", primary, isLightBackground = false, otherAuthorIds = others)
+        }
+        assertEquals(3, otherColors.distinct().size)
+        assertFalse(primary in otherColors)
+    }
 }

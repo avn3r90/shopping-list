@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.1.11
+- Unikalne, wyraźne kolory nicków innych użytkowników na liście zakupów (bez kolizji z Twoim kolorem oraz między domownikami).
+
 ## v0.1.10
 - Systemowy przycisk „Wstecz” zamyka ekrany podrzędne zamiast wychodzić do ekranu głównego systemu.
 - Ekran listy zakupów pozostaje na górze po odhaczeniu pozycji.
