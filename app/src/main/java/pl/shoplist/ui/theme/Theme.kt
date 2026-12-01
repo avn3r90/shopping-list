@@ -14,11 +14,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import pl.shoplist.data.local.SessionConfig
 import kotlin.math.max
 import kotlin.math.min
 
@@ -325,10 +328,14 @@ fun warningAccentColor(appTheme: AppTheme = LocalAppTheme.current): Color {
     }
 }
 
+fun fontScaleForPt(fontSizePt: Int): Float =
+    SessionConfig.clampFontSizePt(fontSizePt) / SessionConfig.DEFAULT_FONT_SIZE_PT.toFloat()
+
 @Composable
 fun ShopListTheme(
     appTheme: AppTheme = AppTheme.DARK,
     customColors: CustomThemeColors = CustomThemeColors(),
+    fontSizePt: Int = SessionConfig.DEFAULT_FONT_SIZE_PT,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when (appTheme) {
@@ -358,9 +365,16 @@ fun ShopListTheme(
         }
     }
 
+    val currentDensity = LocalDensity.current
+    val scaledDensity = Density(
+        density = currentDensity.density,
+        fontScale = currentDensity.fontScale * fontScaleForPt(fontSizePt)
+    )
+
     CompositionLocalProvider(
         LocalAppTheme provides appTheme,
-        LocalCustomThemeColors provides customColors
+        LocalCustomThemeColors provides customColors,
+        LocalDensity provides scaledDensity
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

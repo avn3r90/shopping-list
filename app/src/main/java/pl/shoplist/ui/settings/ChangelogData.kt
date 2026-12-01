@@ -8,6 +8,11 @@ data class ChangelogEntry(
 object AppChangelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            version = "v0.1.6",
+            notes = "• Suwak rozmiaru fontu w Ustawieniach (12–24 pt, regulacja co 1 pt) z podglądem na żywo.\n" +
+                "• Dodano obsługę przepisów z kwestiasmaku.com oraz rozkoszny.pl (wyszukiwarka i import składników)."
+        ),
+        ChangelogEntry(
             version = "v0.1.5",
             notes = "• Możliwość przypięcia dowolnej listy, aby nie znikała automatycznie.\n" +
                 "• Główna lista „Zakupy” zawsze pierwsza oraz stałe miejsce przycisku „+ Nowa” zaraz za nią.\n" +

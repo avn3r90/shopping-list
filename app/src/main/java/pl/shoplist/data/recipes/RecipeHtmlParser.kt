@@ -15,7 +15,11 @@ object RecipeUrlValidator {
         "aniagotuje.pl" to RecipeSite.ANIA_GOTUJE,
         "www.aniagotuje.pl" to RecipeSite.ANIA_GOTUJE,
         "jadlonomia.com" to RecipeSite.JADLONOMIA,
-        "www.jadlonomia.com" to RecipeSite.JADLONOMIA
+        "www.jadlonomia.com" to RecipeSite.JADLONOMIA,
+        "kwestiasmaku.com" to RecipeSite.KWESTIA_SMAKU,
+        "www.kwestiasmaku.com" to RecipeSite.KWESTIA_SMAKU,
+        "rozkoszny.pl" to RecipeSite.ROZKOSZNY,
+        "www.rozkoszny.pl" to RecipeSite.ROZKOSZNY
     )
 
     private val urlRegex = Regex("""https?://[^\s<>"]+""", RegexOption.IGNORE_CASE)
@@ -171,7 +175,17 @@ object RecipeHtmlParser {
             ?: img.absUrl("src").takeIf { it.startsWith("http") }
     }
 
-    fun parseJadlonomiaWpJsonSearch(json: String): List<RecipeSearchResult> {
+    fun parseJadlonomiaWpJsonSearch(json: String): List<RecipeSearchResult> =
+        parseWpJsonSearch(json, RecipeSite.JADLONOMIA, requiredPathSegment = "/przepisy/")
+
+    fun parseRozkosznyWpJsonSearch(json: String): List<RecipeSearchResult> =
+        parseWpJsonSearch(json, RecipeSite.ROZKOSZNY, requiredPathSegment = null)
+
+    private fun parseWpJsonSearch(
+        json: String,
+        site: RecipeSite,
+        requiredPathSegment: String?
+    ): List<RecipeSearchResult> {
         val arr = runCatching { JsonParser.parseString(json).asJsonArray }.getOrNull() ?: return emptyList()
         val seen = LinkedHashSet<String>()
         val results = mutableListOf<RecipeSearchResult>()
@@ -179,7 +193,7 @@ object RecipeHtmlParser {
         for (el in arr) {
             val obj = el.asJsonObject
             val link = obj.get("link")?.asString?.trim() ?: continue
-            if (!link.contains("/przepisy/")) continue
+            if (requiredPathSegment != null && !link.contains(requiredPathSegment)) continue
             val rawTitle = obj.getAsJsonObject("title")?.get("rendered")?.asString ?: continue
             val title = cleanText(Parser.unescapeEntities(rawTitle, false))
             if (title.isEmpty()) continue
@@ -199,11 +213,45 @@ object RecipeHtmlParser {
                     RecipeSearchResult(
                         title = title,
                         url = link,
-                        site = RecipeSite.JADLONOMIA,
+                        site = site,
                         imageUrl = imageUrl
                     )
                 )
             }
+        }
+        return results
+    }
+
+    fun parseKwestiaSmakuSearch(html: String): List<RecipeSearchResult> {
+        val doc = Jsoup.parse(html, "https://www.kwestiasmaku.com")
+        val seen = LinkedHashSet<String>()
+        val results = mutableListOf<RecipeSearchResult>()
+
+        for (row in doc.select(".views-row")) {
+            val linkEl = row.selectFirst("a[href^='/przepis/'], a[href^='https://www.kwestiasmaku.com/przepis/']")
+                ?: continue
+            val absUrl = linkEl.absUrl("href").substringBefore('#').trim()
+            if (absUrl.isEmpty() || !absUrl.contains("/przepis/")) continue
+
+            val titleEl = row.selectFirst(".field-name-title h2 a, h2 a, h2") ?: linkEl
+            val text = cleanText(titleEl.text())
+            if (text.length < 3) continue
+
+            val imgEl = row.selectFirst("img")
+            val imageUrl = imgEl?.absUrl("data-src")?.takeIf { it.startsWith("http") }
+                ?: imgEl?.absUrl("src")?.takeIf { it.startsWith("http") }
+
+            if (seen.add(absUrl)) {
+                results.add(
+                    RecipeSearchResult(
+                        title = text,
+                        url = absUrl,
+                        site = RecipeSite.KWESTIA_SMAKU,
+                        imageUrl = imageUrl
+                    )
+                )
+            }
+            if (results.size >= 15) break
         }
         return results
     }
@@ -215,6 +263,8 @@ object RecipeHtmlParser {
 
         return when (site) {
             RecipeSite.JADLONOMIA -> parseJadlonomiaRecipeHtml(doc, sourceUrl, site)
+            RecipeSite.KWESTIA_SMAKU -> parseKwestiaSmakuRecipeHtml(doc, sourceUrl, site)
+            RecipeSite.ROZKOSZNY -> parseRozkosznyRecipeHtml(doc, sourceUrl, site)
             RecipeSite.ANIA_GOTUJE -> parseGenericHtmlBlocks(doc, sourceUrl, site)
         } ?: parseGenericHtmlBlocks(doc, sourceUrl, site)
     }
@@ -373,6 +423,127 @@ object RecipeHtmlParser {
             description = cleanText(doc.selectFirst("meta[name='description']")?.attr("content").orEmpty()).takeIf { it.isNotEmpty() },
             ingredients = ingredients,
             steps = steps.ifEmpty { extractHtmlSteps(doc) }
+        )
+    }
+
+    private fun parseKwestiaSmakuRecipeHtml(doc: Document, sourceUrl: String, site: RecipeSite): RecipeDetail? {
+        val title = cleanText(doc.selectFirst("h1")?.text().orEmpty())
+            .ifEmpty { cleanText(doc.title()) }
+        if (title.isEmpty()) return null
+
+        val container = doc.selectFirst(".field-name-field-skladniki") ?: return null
+        val contentRoot = container.selectFirst(".field-item") ?: container
+        val rawLines = mutableListOf<String>()
+
+        for (child in contentRoot.children()) {
+            val txt = cleanText(child.text())
+            if (txt.isEmpty()) continue
+            if (child.hasClass("wyroznione") || child.tagName().lowercase(Locale.ROOT) in listOf("h2", "h3", "h4", "h5")) {
+                rawLines.add(ensureColon(txt))
+            } else {
+                rawLines.addAll(extractIngredientLinesFromElement(child))
+            }
+        }
+        if (rawLines.isEmpty()) {
+            rawLines.addAll(extractIngredientLinesFromElement(contentRoot))
+        }
+
+        val ingredients = normalizeIngredientLines(rawLines)
+        if (ingredients.isEmpty()) return null
+
+        val servings = doc.selectFirst(".field-name-field-ilosc-porcji")
+            ?.let { parseServingsText(cleanText(it.text())) }
+            ?: extractServingsFromHtml(doc)
+
+        val steps = doc.select(".field-name-field-przygotowanie li, .field-name-field-przygotowanie p")
+            .mapNotNull { cleanText(it.text()).takeIf { s -> s.isNotEmpty() } }
+            .ifEmpty { extractHtmlSteps(doc) }
+
+        val imageUrl = doc.selectFirst(".field-name-field-zdjecie img")
+            ?.let { img ->
+                img.absUrl("data-src").takeIf { it.startsWith("http") }
+                    ?: img.absUrl("src").takeIf { it.startsWith("http") }
+            }
+            ?: doc.selectFirst("meta[property='og:image']")?.attr("content")?.takeIf { it.startsWith("http") }
+
+        return RecipeDetail(
+            sourceUrl = sourceUrl,
+            site = site,
+            title = title,
+            servings = servings,
+            description = cleanText(doc.selectFirst("meta[name='description']")?.attr("content").orEmpty()).takeIf { it.isNotEmpty() },
+            imageUrl = imageUrl,
+            ingredients = ingredients,
+            steps = steps
+        )
+    }
+
+    private fun parseRozkosznyRecipeHtml(doc: Document, sourceUrl: String, site: RecipeSite): RecipeDetail? {
+        val title = cleanText(doc.selectFirst("h1")?.text().orEmpty())
+            .ifEmpty { cleanText(doc.title()) }
+        if (title.isEmpty()) return null
+
+        val bgBlocks = doc.select("p.has-background")
+        if (bgBlocks.isEmpty()) return null
+
+        val rawLines = mutableListOf<String>()
+        var servings: Double? = null
+
+        for (block in bgBlocks) {
+            if (servings == null) {
+                val emText = cleanText(block.selectFirst("em")?.text().orEmpty())
+                if (emText.isNotEmpty()) {
+                    servings = parseServingsText(emText)
+                }
+            }
+
+            val blockLines = block.html()
+                .split(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE))
+                .mapNotNull { part ->
+                    val cleaned = cleanText(Jsoup.parseBodyFragment(part).text())
+                    cleaned.takeIf { it.isNotEmpty() }
+                }
+                .filterNot { line ->
+                    line.equals(title, ignoreCase = true) ||
+                        (servings != null && numberExtractRe.containsMatchIn(line) &&
+                            line.lowercase(Locale("pl")).let {
+                                it.contains("porcj") || it.contains("sztuk") ||
+                                    it.contains("szt.") || it.equals(cleanText(block.selectFirst("em")?.text().orEmpty()), ignoreCase = true)
+                            })
+                }
+
+            if (blockLines.isEmpty()) continue
+            blockLines.forEachIndexed { idx, line ->
+                val isGroupHeader = idx == 0 &&
+                    blockLines.size >= 2 &&
+                    line.length <= 45 &&
+                    !line.any { it.isDigit() } &&
+                    !unicodeFractions.keys.any { it in line }
+                rawLines.add(if (isGroupHeader) ensureColon(line) else line)
+            }
+        }
+
+        val ingredients = normalizeIngredientLines(rawLines)
+        if (ingredients.isEmpty()) return null
+
+        val numberedStepRe = Regex("""^\d+\.\s+""")
+        val steps = doc.select("p")
+            .mapNotNull { cleanText(it.text()).takeIf { s -> numberedStepRe.containsMatchIn(s) } }
+            .ifEmpty { extractHtmlSteps(doc) }
+
+        val imageUrl = doc.selectFirst("meta[property='og:image']")
+            ?.attr("content")
+            ?.takeIf { it.startsWith("http") }
+
+        return RecipeDetail(
+            sourceUrl = sourceUrl,
+            site = site,
+            title = title,
+            servings = servings ?: extractServingsFromHtml(doc),
+            description = cleanText(doc.selectFirst("meta[name='description']")?.attr("content").orEmpty()).takeIf { it.isNotEmpty() },
+            imageUrl = imageUrl,
+            ingredients = ingredients,
+            steps = steps
         )
     }
 

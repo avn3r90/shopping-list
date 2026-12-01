@@ -57,15 +57,46 @@ class RecipeRepository(
                 }
             }
 
-            val aniaResults = aniaDeferred.await()
-            val jadResults = jadDeferred.await()
+            val kwestiaDeferred = async<List<RecipeSearchResult>> {
+                if (filterSite == null || filterSite == RecipeSite.KWESTIA_SMAKU) {
+                    runCatching {
+                        val html = fetchPublicText(
+                            "https://www.kwestiasmaku.com/szukaj?search_api_views_fulltext=$encoded"
+                        )
+                        RecipeHtmlParser.parseKwestiaSmakuSearch(html)
+                    }.getOrDefault(emptyList())
+                } else {
+                    emptyList()
+                }
+            }
 
-            // Interleave results so both blogs appear cleanly at the top
+            val rozkosznyDeferred = async<List<RecipeSearchResult>> {
+                if (filterSite == null || filterSite == RecipeSite.ROZKOSZNY) {
+                    runCatching {
+                        val json = fetchPublicText(
+                            "https://www.rozkoszny.pl/wp-json/wp/v2/posts?search=$encoded&per_page=10&_embed=wp:featuredmedia&_fields=id,link,title,_links,_embedded"
+                        )
+                        RecipeHtmlParser.parseRozkosznyWpJsonSearch(json)
+                    }.getOrDefault(emptyList())
+                } else {
+                    emptyList()
+                }
+            }
+
+            val buckets = listOf(
+                aniaDeferred.await(),
+                jadDeferred.await(),
+                kwestiaDeferred.await(),
+                rozkosznyDeferred.await()
+            )
+
+            // Interleave results so all blogs appear cleanly at the top
             val combined = mutableListOf<RecipeSearchResult>()
-            val maxLen = maxOf(aniaResults.size, jadResults.size)
+            val maxLen = buckets.maxOfOrNull { it.size } ?: 0
             for (i in 0 until maxLen) {
-                if (i < aniaResults.size) combined.add(aniaResults[i])
-                if (i < jadResults.size) combined.add(jadResults[i])
+                for (bucket in buckets) {
+                    if (i < bucket.size) combined.add(bucket[i])
+                }
             }
             combined
         }
@@ -74,7 +105,7 @@ class RecipeRepository(
     suspend fun loadRecipeDetail(rawUrl: String): RecipeDetail = withContext(Dispatchers.IO) {
         val (validatedUrl, site) = RecipeUrlValidator.validate(rawUrl)
             ?: throw IllegalArgumentException(
-                "Obsługiwane są tylko przepisy z aniagotuje.pl oraz jadlonomia.com"
+                "Obsługiwane są tylko przepisy z aniagotuje.pl, jadlonomia.com, kwestiasmaku.com oraz rozkoszny.pl"
             )
 
         val localHtml = runCatching { fetchPublicText(validatedUrl) }.getOrNull()

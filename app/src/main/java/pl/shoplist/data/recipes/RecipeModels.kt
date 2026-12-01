@@ -2,7 +2,9 @@ package pl.shoplist.data.recipes
 
 enum class RecipeSite(val domain: String, val displayName: String) {
     ANIA_GOTUJE("aniagotuje.pl", "AniaGotuje.pl"),
-    JADLONOMIA("jadlonomia.com", "Jadłonomia")
+    JADLONOMIA("jadlonomia.com", "Jadłonomia"),
+    KWESTIA_SMAKU("kwestiasmaku.com", "Kwestia Smaku"),
+    ROZKOSZNY("rozkoszny.pl", "Rozkoszny")
 }
 
 data class RecipeSearchResult(

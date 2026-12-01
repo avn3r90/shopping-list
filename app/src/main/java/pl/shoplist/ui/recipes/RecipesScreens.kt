@@ -202,7 +202,7 @@ fun RecipeSearchScreen(
                             CircularProgressIndicator()
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                text = "Przeszukuję aniagotuje.pl i jadlonomia.com...",
+                                text = "Przeszukuję aniagotuje.pl, jadlonomia.com, kwestiasmaku.com i rozkoszny.pl...",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -242,7 +242,7 @@ fun RecipeSearchScreen(
                             )
                             Spacer(modifier = Modifier.height(14.dp))
                             Text(
-                                text = "Wyszukaj przepis z AniaGotuje lub Jadłonomii",
+                                text = "Wyszukaj przepis z obsługiwanych blogów",
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Spacer(modifier = Modifier.height(6.dp))
@@ -293,7 +293,7 @@ fun RecipeSearchScreen(
                 OutlinedTextField(
                     value = state.directUrlInput,
                     onValueChange = viewModel::onDirectUrlChange,
-                    label = { Text("Adres z aniagotuje.pl lub jadlonomia.com") },
+                    label = { Text("Adres z aniagotuje.pl, jadlonomia.com, kwestiasmaku.com lub rozkoszny.pl") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -327,6 +327,8 @@ fun RecipeSearchScreen(
 private fun siteAccentColor(site: RecipeSite): Color = when (site) {
     RecipeSite.ANIA_GOTUJE -> Color(0xFF1B8A4B)
     RecipeSite.JADLONOMIA -> Color(0xFFE06B14)
+    RecipeSite.KWESTIA_SMAKU -> Color(0xFFC62828)
+    RecipeSite.ROZKOSZNY -> Color(0xFF8E24AA)
 }
 
 @Composable

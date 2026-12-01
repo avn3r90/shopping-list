@@ -56,7 +56,8 @@ class MainActivity : ComponentActivity() {
 
             ShopListTheme(
                 appTheme = session.appTheme,
-                customColors = session.customThemeColors
+                customColors = session.customThemeColors,
+                fontSizePt = session.fontSizePt
             ) {
 
                 val listsViewModel: ShoppingListsViewModel = viewModel(
@@ -229,6 +230,7 @@ class MainActivity : ComponentActivity() {
                             onDismissInviteDialog = { createdInvite = null },
                             onBack = { showSettingsScreen = false },
                             onSelectTheme = listsViewModel::setAppTheme,
+                            onSetFontSizePt = listsViewModel::setFontSizePt,
                             onConnectServer = { showServerAuthOverlay = true },
                             onSwitchToLocal = listsViewModel::switchToLocalOnlyMode,
                             onReopenOnboarding = {
@@ -292,7 +294,7 @@ class MainActivity : ComponentActivity() {
             } else if (sharedText.isNotBlank()) {
                 android.widget.Toast.makeText(
                     this,
-                    "Obsługiwane są przepisy z aniagotuje.pl oraz jadlonomia.com",
+                    "Obsługiwane są przepisy z aniagotuje.pl, jadlonomia.com, kwestiasmaku.com oraz rozkoszny.pl",
                     android.widget.Toast.LENGTH_LONG
                 ).show()
             }

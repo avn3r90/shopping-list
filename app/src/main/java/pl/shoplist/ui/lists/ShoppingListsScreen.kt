@@ -181,7 +181,7 @@ fun ShoppingListsScreen(
                     IconButton(onClick = onOpenRecipes) {
                         Icon(
                             imageVector = Icons.Default.MenuBook,
-                            contentDescription = "Przepisy (AniaGotuje i Jadłonomia)"
+                            contentDescription = "Przepisy"
                         )
                     }
                     if (state.session.appMode == AppMode.SERVER) {

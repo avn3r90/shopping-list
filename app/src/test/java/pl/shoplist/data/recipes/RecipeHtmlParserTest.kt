@@ -141,4 +141,122 @@ class RecipeHtmlParserTest {
         assertTrue(detail.ingredients[3].optional)
         assertEquals(2, detail.steps.size)
     }
+
+    @Test
+    fun `validates kwestiasmaku and rozkoszny domains`() {
+        val ks = RecipeUrlValidator.validate("https://www.kwestiasmaku.com/przepis/szarlotka")
+        assertNotNull(ks)
+        assertEquals(RecipeSite.KWESTIA_SMAKU, ks!!.second)
+
+        val rk = RecipeUrlValidator.validate("https://rozkoszny.pl/bardzo-puchate-cynamonki/")
+        assertNotNull(rk)
+        assertEquals(RecipeSite.ROZKOSZNY, rk!!.second)
+    }
+
+    @Test
+    fun `parses kwestiasmaku search and recipe html`() {
+        val searchHtml = """
+            <div class="views-row">
+              <div class="field-name-field-zdjecie1">
+                <a href="/przepis/szarlotka"><img src="https://www.kwestiasmaku.com/img/szarlotka.jpg"/></a>
+              </div>
+              <div class="field-name-title"><h2><a href="/przepis/szarlotka">Szarlotka</a></h2></div>
+            </div>
+        """.trimIndent()
+        val results = RecipeHtmlParser.parseKwestiaSmakuSearch(searchHtml)
+        assertEquals(1, results.size)
+        assertEquals("Szarlotka", results[0].title)
+        assertEquals("https://www.kwestiasmaku.com/przepis/szarlotka", results[0].url)
+        assertEquals(RecipeSite.KWESTIA_SMAKU, results[0].site)
+        assertEquals("https://www.kwestiasmaku.com/img/szarlotka.jpg", results[0].imageUrl)
+
+        val recipeHtml = """
+            <html><body>
+              <h1>Szarlotka</h1>
+              <div class="field-name-field-ilosc-porcji">8 porcji</div>
+              <div class="field-name-field-skladniki">
+                <div class="wyroznione">Jabłka</div>
+                <ul>
+                  <li>1,5 kg jabłek</li>
+                  <li>1/2 łyżeczki cynamonu</li>
+                </ul>
+                <div class="wyroznione">Ciasto</div>
+                <ul>
+                  <li>320 g mąki</li>
+                </ul>
+                <p>Do posypania: cukier puder</p>
+              </div>
+              <div class="field-name-field-przygotowanie">
+                <p>Obierz jabłka.</p>
+                <p>Upiecz ciasto.</p>
+              </div>
+            </body></html>
+        """.trimIndent()
+        val detail = RecipeHtmlParser.parseRecipePage(
+            recipeHtml,
+            "https://www.kwestiasmaku.com/przepis/szarlotka",
+            RecipeSite.KWESTIA_SMAKU
+        )
+        assertNotNull(detail)
+        assertEquals("Szarlotka", detail!!.title)
+        assertEquals(8.0, detail.servings!!, 0.01)
+        assertEquals(4, detail.ingredients.size)
+        assertEquals("Jabłka", detail.ingredients[0].group)
+        assertEquals(1.5, detail.ingredients[0].qty!!, 0.01)
+        assertEquals("Ciasto", detail.ingredients[2].group)
+        assertEquals(2, detail.steps.size)
+    }
+
+    @Test
+    fun `parses rozkoszny wp-json search and gutenberg recipe html`() {
+        val wpJson = """
+            [
+              {
+                "id": 17443,
+                "link": "https://www.rozkoszny.pl/bardzo-puchate-cynamonki/",
+                "title": {"rendered": "Bardzo puchate cynamonki"},
+                "_embedded": {
+                  "wp:featuredmedia": [
+                    {"source_url": "https://www.rozkoszny.pl/cyn.jpg"}
+                  ]
+                }
+              }
+            ]
+        """.trimIndent()
+        val search = RecipeHtmlParser.parseRozkosznyWpJsonSearch(wpJson)
+        assertEquals(1, search.size)
+        assertEquals(RecipeSite.ROZKOSZNY, search[0].site)
+        assertEquals("https://www.rozkoszny.pl/cyn.jpg", search[0].imageUrl)
+
+        val recipeHtml = """
+            <html><body>
+              <h1>Bardzo puchate cynamonki</h1>
+              <p class="has-text-align-center has-background" style="background-color:#f3f3f3">
+                <strong>Bardzo puchate cynamonki</strong><br>
+                <em>6 porcji</em><br>
+                Ciasto<br>
+                1 szklanka mleka<br>
+                360 g mąki pszennej
+              </p>
+              <p class="has-text-align-center has-background" style="background-color:#f3f3f3">
+                Nadzienie<br>
+                100 g masła<br>
+                2 łyżki cynamonu
+              </p>
+              <p>1. Wymieszaj składniki na ciasto.</p>
+              <p>2. Upiecz bułeczki.</p>
+            </body></html>
+        """.trimIndent()
+        val detail = RecipeHtmlParser.parseRecipePage(
+            recipeHtml,
+            "https://www.rozkoszny.pl/bardzo-puchate-cynamonki/",
+            RecipeSite.ROZKOSZNY
+        )
+        assertNotNull(detail)
+        assertEquals(6.0, detail!!.servings!!, 0.01)
+        assertEquals(4, detail.ingredients.size)
+        assertEquals("Ciasto", detail.ingredients[0].group)
+        assertEquals("Nadzienie", detail.ingredients[2].group)
+        assertEquals(2, detail.steps.size)
+    }
 }

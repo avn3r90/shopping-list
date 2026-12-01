@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pl.shoplist.data.local.SessionConfig
 
 class AppThemeTest {
 
@@ -42,5 +43,15 @@ class AppThemeTest {
     fun `contrastRatio detects low vs high contrast pairs`() {
         assertTrue(contrastRatio(Color.Black, Color.White) > 20f)
         assertTrue(contrastRatio(Color(0xFF222222), Color(0xFF2B2B2B)) < 1.5f)
+    }
+
+    @Test
+    fun `fontScaleForPt clamps to 12-24pt range and scales relative to 16pt`() {
+        assertEquals(1.0f, fontScaleForPt(SessionConfig.DEFAULT_FONT_SIZE_PT), 0.0001f)
+        assertEquals(0.75f, fontScaleForPt(12), 0.0001f)
+        assertEquals(1.5f, fontScaleForPt(24), 0.0001f)
+        assertEquals(17f / 16f, fontScaleForPt(17), 0.0001f)
+        assertEquals(SessionConfig.MIN_FONT_SIZE_PT, SessionConfig.clampFontSizePt(5))
+        assertEquals(SessionConfig.MAX_FONT_SIZE_PT, SessionConfig.clampFontSizePt(40))
     }
 }

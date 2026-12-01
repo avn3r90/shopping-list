@@ -29,11 +29,13 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,9 +50,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import pl.shoplist.BuildConfig
 import pl.shoplist.data.local.AppMode
+import pl.shoplist.data.local.SessionConfig
 import pl.shoplist.data.remote.dto.CreateInviteResponse
 import pl.shoplist.data.sync.SyncStatus
 import pl.shoplist.data.sync.WsConnectionState
@@ -68,6 +73,7 @@ fun SettingsScreen(
     onDismissInviteDialog: () -> Unit,
     onBack: () -> Unit,
     onSelectTheme: (AppTheme) -> Unit,
+    onSetFontSizePt: (Int) -> Unit = {},
     onConnectServer: () -> Unit,
     onSwitchToLocal: () -> Unit,
     onReopenOnboarding: () -> Unit,
@@ -250,6 +256,58 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Otwórz kreator własnego motywu")
+                    }
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+                    val currentFontPt = state.session.fontSizePt
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (currentFontPt == SessionConfig.DEFAULT_FONT_SIZE_PT) {
+                                "Rozmiar fontu: $currentFontPt pt (domyślny)"
+                            } else {
+                                "Rozmiar fontu: $currentFontPt pt"
+                            },
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        if (currentFontPt != SessionConfig.DEFAULT_FONT_SIZE_PT) {
+                            TextButton(
+                                onClick = { onSetFontSizePt(SessionConfig.DEFAULT_FONT_SIZE_PT) }
+                            ) {
+                                Text("Domyślny")
+                            }
+                        }
+                    }
+
+                    Slider(
+                        value = currentFontPt.toFloat(),
+                        onValueChange = { onSetFontSizePt(it.roundToInt()) },
+                        valueRange = SessionConfig.MIN_FONT_SIZE_PT.toFloat()..SessionConfig.MAX_FONT_SIZE_PT.toFloat(),
+                        steps = SessionConfig.MAX_FONT_SIZE_PT - SessionConfig.MIN_FONT_SIZE_PT - 1
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "${SessionConfig.MIN_FONT_SIZE_PT} pt",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "Przykładowy produkt • 2 szt.",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                        )
+                        Text(
+                            text = "${SessionConfig.MAX_FONT_SIZE_PT} pt",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }

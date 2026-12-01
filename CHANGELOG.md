@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.1.6
+- Suwak rozmiaru fontu w Ustawieniach (12–24 pt, regulacja co 1 pt) z podglądem na żywo.
+- Obsługa przepisów z `kwestiasmaku.com` oraz `rozkoszny.pl` (wyszukiwanie, podgląd i import składników).
+
 ## v0.1.5
 - Możliwość przypinania list, aby nie były automatycznie usuwane.
 - Stałe położenie głównej listy „Zakupy” oraz przycisku „+ Nowa” zaraz za nią.

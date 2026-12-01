@@ -29,6 +29,7 @@ data class SessionConfig(
     val fcmTokenSynced: Boolean = false,
     val notificationMode: NotificationMode = NotificationMode.SOUND,
     val customThemeColors: CustomThemeColors = CustomThemeColors(),
+    val fontSizePt: Int = DEFAULT_FONT_SIZE_PT,
     val lastSeenVersionCode: Int = 0
 ) {
     val isAuthenticated: Boolean
@@ -41,6 +42,11 @@ data class SessionConfig(
         const val DEFAULT_SERVER_URL = "http://10.0.2.2:8080"
         const val LOCAL_USER_ID = "00000000-0000-4000-8000-000000000001"
         const val LOCAL_DEVICE_ID = "00000000-0000-4000-8000-000000000002"
+        const val MIN_FONT_SIZE_PT = 12
+        const val MAX_FONT_SIZE_PT = 24
+        const val DEFAULT_FONT_SIZE_PT = 16
+
+        fun clampFontSizePt(pt: Int): Int = pt.coerceIn(MIN_FONT_SIZE_PT, MAX_FONT_SIZE_PT)
     }
 }
 
@@ -85,6 +91,9 @@ class SessionPreferences(context: Context) {
             fcmTokenSynced = prefs.getBoolean(KEY_FCM_TOKEN_SYNCED, false),
             notificationMode = notifMode,
             customThemeColors = customTheme,
+            fontSizePt = SessionConfig.clampFontSizePt(
+                prefs.getInt(KEY_FONT_SIZE_PT, SessionConfig.DEFAULT_FONT_SIZE_PT)
+            ),
             lastSeenVersionCode = prefs.getInt(KEY_LAST_SEEN_VERSION_CODE, 0)
         )
     }
@@ -105,6 +114,12 @@ class SessionPreferences(context: Context) {
     fun setAppTheme(theme: AppTheme) {
         prefs.edit().putString(KEY_APP_THEME, theme.name).apply()
         _state.value = _state.value.copy(appTheme = theme)
+    }
+
+    fun setFontSizePt(fontSizePt: Int) {
+        val clamped = SessionConfig.clampFontSizePt(fontSizePt)
+        prefs.edit().putInt(KEY_FONT_SIZE_PT, clamped).apply()
+        _state.value = _state.value.copy(fontSizePt = clamped)
     }
 
     fun setCustomThemeColors(colors: CustomThemeColors, selectCustomTheme: Boolean = true) {
@@ -222,6 +237,7 @@ class SessionPreferences(context: Context) {
         private const val KEY_CUSTOM_PRIMARY = "custom_theme_primary"
         private const val KEY_CUSTOM_TEXT = "custom_theme_text"
         private const val KEY_CUSTOM_SECONDARY = "custom_theme_secondary"
+        private const val KEY_FONT_SIZE_PT = "font_size_pt"
         private const val KEY_LAST_SEEN_VERSION_CODE = "last_seen_version_code"
 
         fun normalizeServerUrl(raw: String): String {
