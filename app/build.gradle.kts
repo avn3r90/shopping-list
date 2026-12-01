@@ -1,8 +1,21 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("com.google.devtools.ksp")
 }
+
+val keystorePropsFile = rootProject.file("keystore.properties")
+val keystoreProps = Properties().apply {
+    if (keystorePropsFile.exists()) {
+        keystorePropsFile.inputStream().use { load(it) }
+    }
+}
+
+fun signingProp(propKey: String, envKey: String): String? =
+    System.getenv(envKey)?.takeIf { it.isNotBlank() }
+        ?: keystoreProps.getProperty(propKey)?.takeIf { it.isNotBlank() }
 
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
@@ -25,8 +38,27 @@ android {
         }
     }
 
+    signingConfigs {
+        val storePath = signingProp("storeFile", "SHOPLIST_KEYSTORE_PATH")
+        val storePass = signingProp("storePassword", "SHOPLIST_KEYSTORE_PASSWORD")
+        val alias = signingProp("keyAlias", "SHOPLIST_KEY_ALIAS")
+        val keyPass = signingProp("keyPassword", "SHOPLIST_KEY_PASSWORD")
+        if (storePath != null && storePass != null && alias != null && keyPass != null) {
+            val resolvedFile = rootProject.file(storePath)
+            if (resolvedFile.exists()) {
+                create("release") {
+                    storeFile = resolvedFile
+                    storePassword = storePass
+                    keyAlias = alias
+                    keyPassword = keyPass
+                }
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
