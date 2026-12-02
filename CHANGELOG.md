@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.2.2
+- Domyślne zachowywanie i automatyczne wysyłanie lokalnie utworzonych list oraz produktów po połączeniu z serwerem.
+
 ## v0.2.1
 - Przycisk „Strona” w podglądzie przepisu otwierający oryginalną stronę przepisu w przeglądarce.
 - Poprawka parsera `rozkoszny.pl` (pomijanie wstępu `has-drop-cap`, wymiarów formy w `<em>` i sekcji `Rady/porady`).

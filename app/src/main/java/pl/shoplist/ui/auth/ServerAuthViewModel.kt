@@ -23,7 +23,7 @@ data class ServerAuthUiState(
     val inviteInput: String = "",
     val displayName: String = "",
     val deviceName: String = defaultDeviceName(),
-    val keepLocalLists: Boolean = false,
+    val keepLocalLists: Boolean = true,
     val hasExistingLocalData: Boolean = false,
     val healthCheckMessage: String? = null,
     val healthCheckSuccess: Boolean = false,

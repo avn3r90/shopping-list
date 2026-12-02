@@ -527,6 +527,13 @@ class RoomShoppingRepository(
                 outboxDao.deleteForEntity(updated.id)
                 outboxDao.insert(OutboxPlanner.planItemUpsert(updated))
             }
+            syncStateDao.upsert(
+                SyncStateEntity(
+                    id = 1,
+                    lastSyncedVersion = 0L,
+                    lastSyncAt = null
+                )
+            )
         }
     }
 }
