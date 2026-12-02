@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.AddShoppingCart
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Search
@@ -54,6 +55,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -156,13 +158,20 @@ fun RecipeSearchScreen(
                     onValueChange = viewModel::onQueryChange,
                     placeholder = { Text("np. zupa dyniowa, pomidorowa...") },
                     singleLine = true,
+                    trailingIcon = if (state.searchQuery.isNotEmpty()) {
+                        {
+                            IconButton(onClick = { viewModel.onQueryChange("") }) {
+                                Icon(Icons.Default.Close, contentDescription = "Wyczyść")
+                            }
+                        }
+                    } else null,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { viewModel.search() }),
                     modifier = Modifier.weight(1f)
                 )
                 Button(
                     onClick = viewModel::search,
-                    enabled = !state.isSearching,
+                    enabled = state.searchQuery.isNotBlank(),
                     modifier = Modifier.height(54.dp)
                 ) {
                     Icon(Icons.Default.Search, contentDescription = "Szukaj")
@@ -193,10 +202,15 @@ fun RecipeSearchScreen(
                 }
             }
 
+            if (state.isSearching && state.searchResults.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+
             Spacer(modifier = Modifier.height(10.dp))
 
             when {
-                state.isSearching -> {
+                state.isSearching && state.searchResults.isEmpty() -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             CircularProgressIndicator()

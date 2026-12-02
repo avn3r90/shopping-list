@@ -3,6 +3,9 @@ package pl.shoplist.ui.recipes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -78,14 +81,34 @@ class RecipesViewModel(
     private val _events = MutableSharedFlow<RecipesEvent>(extraBufferCapacity = 4)
     val events = _events.asSharedFlow()
 
+    private var searchJob: Job? = null
+
     fun onQueryChange(value: String) {
         _uiState.update { it.copy(searchQuery = value, searchError = null) }
+        val trimmed = value.trim()
+        searchJob?.cancel()
+        if (trimmed.isEmpty()) {
+            _uiState.update {
+                it.copy(
+                    isSearching = false,
+                    hasSearched = false,
+                    searchResults = emptyList(),
+                    searchError = null
+                )
+            }
+            return
+        }
+        if (trimmed.length >= MIN_LIVE_SEARCH_CHARS) {
+            launchSearch(query = trimmed, debounceMillis = LIVE_SEARCH_DEBOUNCE_MS)
+        }
     }
 
     fun onFilterSiteChange(site: RecipeSite?) {
         _uiState.update { it.copy(filterSite = site) }
-        if (_uiState.value.searchQuery.isNotBlank()) {
-            search()
+        val trimmed = _uiState.value.searchQuery.trim()
+        if (trimmed.isNotEmpty()) {
+            searchJob?.cancel()
+            launchSearch(query = trimmed, debounceMillis = 0L)
         }
     }
 
@@ -99,19 +122,29 @@ class RecipesViewModel(
             _uiState.update { it.copy(searchError = "Wpisz nazwę potrawy lub składnika") }
             return
         }
+        searchJob?.cancel()
+        launchSearch(query = q, debounceMillis = 0L)
+    }
+
+    private fun launchSearch(query: String, debounceMillis: Long) {
         val site = _uiState.value.filterSite
-        viewModelScope.launch {
+        searchJob = viewModelScope.launch {
+            if (debounceMillis > 0L) {
+                delay(debounceMillis)
+            }
             _uiState.update { it.copy(isSearching = true, searchError = null) }
             try {
-                val results = recipeRepository.searchRecipes(q, site)
+                val results = recipeRepository.searchRecipes(query, site)
                 _uiState.update {
                     it.copy(
                         isSearching = false,
                         hasSearched = true,
                         searchResults = results,
-                        searchError = if (results.isEmpty()) "Brak wyników dla „$q”" else null
+                        searchError = if (results.isEmpty()) "Brak wyników dla „$query”" else null
                     )
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
@@ -122,6 +155,11 @@ class RecipesViewModel(
                 }
             }
         }
+    }
+
+    private companion object {
+        const val MIN_LIVE_SEARCH_CHARS = 2
+        const val LIVE_SEARCH_DEBOUNCE_MS = 350L
     }
 
     fun openRecipe(

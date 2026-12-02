@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.2.0
+- Podpowiedzi przepisów wyświetlane na żywo w trakcie wpisywania nazwy w wyszukiwarce (z przyciskiem szybkiego czyszczenia pola).
+
 ## v0.1.11
 - Unikalne, wyraźne kolory nicków innych użytkowników na liście zakupów (bez kolizji z Twoim kolorem oraz między domownikami).
 
