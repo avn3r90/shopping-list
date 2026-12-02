@@ -296,4 +296,62 @@ class RecipeHtmlParserTest {
         assertEquals("maślanych ciastek", detail.ingredients[0].name)
         assertEquals(1, detail.steps.size)
     }
+
+    @Test
+    fun `parses multi-section aniagotuje post-ingredients-group like kapsalon`() {
+        val html = """
+            <html><head>
+              <script type="application/ld+json">
+              {
+                "@type": "Recipe",
+                "name": "Kapsalon",
+                "recipeYield": "4 porcje",
+                "recipeIngredient": ["1 pierś z kurczaka"],
+                "recipeInstructions": [{"@type": "HowToStep", "text": "Usmaż mięso."}]
+              }
+              </script>
+            </head><body>
+              <h1>Kapsalon</h1>
+              <div class="post-ingredients">
+                <section class="post-ingredients-group">
+                  <button class="ing-header post-ingredients-group-header"><strong>Składniki na smażone mięso</strong></button>
+                  <ul class="recipe-ing-list">
+                    <li><span itemprop="recipeIngredient" class="ingredient-text">1 spora pierś z kurczaka - około 600 g</span></li>
+                    <li><span itemprop="recipeIngredient" class="ingredient-text">2 łyżki oleju do smażenia</span></li>
+                  </ul>
+                </section>
+                <section class="post-ingredients-group">
+                  <button class="ing-header post-ingredients-group-header"><strong>Pozostałe składniki</strong></button>
+                  <ul class="recipe-ing-list">
+                    <li>
+                      <a href="/przepis/frytki-z-piekarnika" class="ingredient-see-link">zobacz</a>
+                      <span itemprop="recipeIngredient" class="ingredient-text">1 kg frytek</span>
+                    </li>
+                    <li><span itemprop="recipeIngredient" class="ingredient-text">100 g sera żółtego</span></li>
+                  </ul>
+                </section>
+                <section class="post-ingredients-group">
+                  <button class="ing-header post-ingredients-group-header"><strong>Składniki na sos czosnkowy</strong></button>
+                  <ul class="recipe-ing-list">
+                    <li><span itemprop="recipeIngredient" class="ingredient-text">2 ząbki czosnku</span></li>
+                  </ul>
+                </section>
+              </div>
+            </body></html>
+        """.trimIndent()
+
+        val detail = RecipeHtmlParser.parseRecipePage(
+            html,
+            "https://aniagotuje.pl/przepis/kapsalon",
+            RecipeSite.ANIA_GOTUJE
+        )
+        assertNotNull(detail)
+        assertEquals(4.0, detail!!.servings!!, 0.01)
+        assertEquals(5, detail.ingredients.size)
+        assertEquals("Składniki na smażone mięso", detail.ingredients[0].group)
+        assertEquals("Pozostałe składniki", detail.ingredients[2].group)
+        assertFalse(detail.ingredients[2].name.contains("zobacz"))
+        assertEquals("Składniki na sos czosnkowy", detail.ingredients[4].group)
+        assertEquals(1, detail.steps.size)
+    }
 }

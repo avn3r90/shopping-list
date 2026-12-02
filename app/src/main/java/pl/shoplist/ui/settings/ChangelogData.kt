@@ -8,6 +8,10 @@ data class ChangelogEntry(
 object AppChangelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            version = "v0.2.3",
+            notes = "• Pełne pobieranie wieloczęściowych przepisów z AniaGotuje (wszystkie grupy składników) oraz Jadłonomii."
+        ),
+        ChangelogEntry(
             version = "v0.2.2",
             notes = "• Domyślne zachowywanie i wysyłanie lokalnych list oraz produktów po połączeniu z serwerem."
         ),

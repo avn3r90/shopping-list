@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.2.3
+- Dedykowany parser wieloczęściowych przepisów z `aniagotuje.pl` (wszystkie sekcje `.post-ingredients-group`, bez duplikatów linków „zobacz”) oraz pierwszeństwo `#RecipeCard` dla `jadlonomia.com`.
+
 ## v0.2.2
 - Domyślne zachowywanie i automatyczne wysyłanie lokalnie utworzonych list oraz produktów po połączeniu z serwerem.
 

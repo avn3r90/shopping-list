@@ -258,6 +258,11 @@ object RecipeHtmlParser {
 
     fun parseRecipePage(html: String, sourceUrl: String, site: RecipeSite): RecipeDetail? {
         val doc = Jsoup.parse(html, sourceUrl)
+        when (site) {
+            RecipeSite.ANIA_GOTUJE -> parseAniaGotujeRecipeHtml(doc, sourceUrl, site)?.let { return it }
+            RecipeSite.JADLONOMIA -> parseJadlonomiaRecipeHtml(doc, sourceUrl, site)?.let { return it }
+            else -> Unit
+        }
         val jsonLd = parseJsonLd(doc, sourceUrl, site)
         if (jsonLd != null) return jsonLd
 
@@ -555,6 +560,71 @@ object RecipeHtmlParser {
         )
     }
 
+    private fun parseAniaGotujeRecipeHtml(doc: Document, sourceUrl: String, site: RecipeSite): RecipeDetail? {
+        val title = cleanText(doc.selectFirst("h1")?.text().orEmpty())
+            .ifEmpty { cleanText(doc.title()) }
+        if (title.isEmpty()) return null
+
+        val rawLines = mutableListOf<String>()
+        val groups = doc.select(".post-ingredients-group")
+        if (groups.isNotEmpty()) {
+            for (group in groups) {
+                val headerEl = group.selectFirst(
+                    ".post-ingredients-group-header strong, .ing-header strong, .post-ingredients-group-header, .ing-header"
+                )
+                val headerText = cleanText(headerEl?.text().orEmpty())
+                if (headerText.isNotEmpty()) {
+                    rawLines.add(ensureColon(headerText))
+                }
+                for (li in group.select("ul.recipe-ing-list > li")) {
+                    val ingEl = li.selectFirst("[itemprop='recipeIngredient']")
+                    val line = if (ingEl != null) {
+                        cleanText(ingEl.text())
+                    } else {
+                        val clone = li.clone()
+                        clone.select("a.ingredient-see-link").remove()
+                        cleanText(clone.text())
+                    }
+                    if (line.isNotEmpty()) rawLines.add(line)
+                }
+            }
+        } else {
+            for (ul in doc.select("ul.recipe-ing-list")) {
+                for (li in ul.select("> li")) {
+                    val ingEl = li.selectFirst("[itemprop='recipeIngredient']")
+                    val line = if (ingEl != null) {
+                        cleanText(ingEl.text())
+                    } else {
+                        val clone = li.clone()
+                        clone.select("a.ingredient-see-link").remove()
+                        cleanText(clone.text())
+                    }
+                    if (line.isNotEmpty()) rawLines.add(line)
+                }
+            }
+        }
+
+        val ingredients = normalizeIngredientLines(rawLines)
+        if (ingredients.isEmpty()) return null
+
+        val jsonLdMeta = parseJsonLd(doc, sourceUrl, site)
+        val imageUrl = doc.selectFirst("meta[property='og:image']")
+            ?.attr("content")
+            ?.takeIf { it.startsWith("http") }
+
+        return RecipeDetail(
+            sourceUrl = sourceUrl,
+            site = site,
+            title = title,
+            servings = jsonLdMeta?.servings ?: extractServingsFromHtml(doc),
+            description = jsonLdMeta?.description
+                ?: cleanText(doc.selectFirst("meta[name='description']")?.attr("content").orEmpty()).takeIf { it.isNotEmpty() },
+            imageUrl = imageUrl,
+            ingredients = ingredients,
+            steps = jsonLdMeta?.steps?.takeIf { it.isNotEmpty() } ?: extractHtmlSteps(doc)
+        )
+    }
+
     private fun parseGenericHtmlBlocks(doc: Document, sourceUrl: String, site: RecipeSite): RecipeDetail? {
         val title = cleanText(doc.selectFirst("h1")?.text().orEmpty())
             .ifEmpty { cleanText(doc.title()) }
@@ -579,7 +649,9 @@ object RecipeHtmlParser {
                     if (t.isNotEmpty()) rawLines.add(t)
                 }
             } else {
-                rawLines.addAll(extractIngredientLinesFromElement(matched.first()!!))
+                matched.forEach { el ->
+                    rawLines.addAll(extractIngredientLinesFromElement(el))
+                }
             }
             if (rawLines.isNotEmpty()) break
         }
