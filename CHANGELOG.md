@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.2.4
+- Zawężenie wyszukiwarki `rozkoszny.pl` wyłącznie do polskich kategorii z przepisami (bez recenzji restauracji i artykułów).
+
 ## v0.2.3
 - Dedykowany parser wieloczęściowych przepisów z `aniagotuje.pl` (wszystkie sekcje `.post-ingredients-group`, bez duplikatów linków „zobacz”) oraz pierwszeństwo `#RecipeCard` dla `jadlonomia.com`.
 

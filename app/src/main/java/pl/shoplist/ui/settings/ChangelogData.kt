@@ -8,6 +8,10 @@ data class ChangelogEntry(
 object AppChangelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            version = "v0.2.4",
+            notes = "• Filtrowanie wyników wyszukiwania na rozkoszny.pl wyłącznie do kategorii z przepisami (bez recenzji restauracji i wpisów podróżniczych)."
+        ),
+        ChangelogEntry(
             version = "v0.2.3",
             notes = "• Pełne pobieranie wieloczęściowych przepisów z AniaGotuje (wszystkie grupy składników) oraz Jadłonomii."
         ),

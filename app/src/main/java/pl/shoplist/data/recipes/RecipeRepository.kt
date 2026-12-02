@@ -74,7 +74,7 @@ class RecipeRepository(
                 if (filterSite == null || filterSite == RecipeSite.ROZKOSZNY) {
                     runCatching {
                         val json = fetchPublicText(
-                            "https://www.rozkoszny.pl/wp-json/wp/v2/posts?search=$encoded&per_page=10&_embed=wp:featuredmedia&_fields=id,link,title,_links,_embedded"
+                            "https://www.rozkoszny.pl/wp-json/wp/v2/posts?search=$encoded&categories=41,128,28,70,79,181,1388&per_page=10&_embed=wp:featuredmedia&_fields=id,link,title,_links,_embedded"
                         )
                         RecipeHtmlParser.parseRozkosznyWpJsonSearch(json)
                     }.getOrDefault(emptyList())
