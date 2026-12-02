@@ -259,4 +259,41 @@ class RecipeHtmlParserTest {
         assertEquals("Nadzienie", detail.ingredients[2].group)
         assertEquals(2, detail.steps.size)
     }
+
+    @Test
+    fun `rozkoszny parser skips drop-cap intro, pan size em and rady-porady tips`() {
+        val html = """
+            <html><body>
+              <h1>Tarta mango (słońce)</h1>
+              <p class="has-drop-cap has-background" style="background-color:#f3f3f3">
+                Jak smakuje słońce? Moim zdaniem jak ta tarta mango.
+              </p>
+              <p class="has-text-align-center has-background" style="background-color:#f3f3f3">
+                <strong>Tarta mango (słońce)</strong><br>
+                <em>23 cm</em><br>
+                Spód<br>
+                200 g maślanych ciastek<br>
+                90 g masła
+              </p>
+              <p class="has-background" style="background-color:#f3f3f3">
+                Rady/porady<br>
+                1. Jeśli nie masz piekarnika, możesz pominąć podpiekanie.<br>
+                2. Agar trzeba zagotować.
+              </p>
+              <p>1. Pokrusz ciastka i wymieszaj z masłem.</p>
+            </body></html>
+        """.trimIndent()
+
+        val detail = RecipeHtmlParser.parseRecipePage(
+            html,
+            "https://www.rozkoszny.pl/tarta-mango-slonce/",
+            RecipeSite.ROZKOSZNY
+        )
+        assertNotNull(detail)
+        assertNull(detail!!.servings)
+        assertEquals(2, detail.ingredients.size)
+        assertEquals("Spód", detail.ingredients[0].group)
+        assertEquals("maślanych ciastek", detail.ingredients[0].name)
+        assertEquals(1, detail.steps.size)
+    }
 }

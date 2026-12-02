@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.1
+- Przycisk „Strona” w podglądzie przepisu otwierający oryginalną stronę przepisu w przeglądarce.
+- Poprawka parsera `rozkoszny.pl` (pomijanie wstępu `has-drop-cap`, wymiarów formy w `<em>` i sekcji `Rady/porady`).
+
 ## v0.2.0
 - Podpowiedzi przepisów wyświetlane na żywo w trakcie wpisywania nazwy w wyszukiwarce (z przyciskiem szybkiego czyszczenia pola).
 

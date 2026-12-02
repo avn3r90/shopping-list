@@ -8,6 +8,11 @@ data class ChangelogEntry(
 object AppChangelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            version = "v0.2.1",
+            notes = "• Przycisk „Strona” w podglądzie przepisu otwierający oryginalną stronę w przeglądarce.\n" +
+                "• Poprawka parsera rozkoszny.pl (pomijanie wstępu, wymiarów formy i sekcji Rady/porady)."
+        ),
+        ChangelogEntry(
             version = "v0.2.0",
             notes = "• Podpowiedzi przepisów pojawiające się na żywo w trakcie wpisywania nazwy w wyszukiwarce."
         ),

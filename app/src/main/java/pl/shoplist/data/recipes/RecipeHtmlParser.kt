@@ -488,29 +488,37 @@ object RecipeHtmlParser {
 
         val rawLines = mutableListOf<String>()
         var servings: Double? = null
+        val numberedStepRe = Regex("""^\d+\.\s+""")
+        val panDimensionRe = Regex("""\b(?:cm|mm|średnic|tortownic|form[ay]|blach|keksówk)""", RegexOption.IGNORE_CASE)
+        val nonIngredientHeadingRe = Regex("""^(?:rady/porady|rady|porady|wskazówki|uwagi)\b""", RegexOption.IGNORE_CASE)
 
         for (block in bgBlocks) {
-            if (servings == null) {
-                val emText = cleanText(block.selectFirst("em")?.text().orEmpty())
-                if (emText.isNotEmpty()) {
-                    servings = parseServingsText(emText)
-                }
+            if (block.hasClass("has-drop-cap")) continue
+            val rawHtml = block.html()
+            if (!rawHtml.contains("<br", ignoreCase = true)) continue
+
+            val emText = cleanText(block.selectFirst("em")?.text().orEmpty())
+            if (servings == null && emText.isNotEmpty() && !panDimensionRe.containsMatchIn(emText)) {
+                servings = parseServingsText(emText)
             }
 
-            val blockLines = block.html()
+            val rawBlockLines = rawHtml
                 .split(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE))
                 .mapNotNull { part ->
                     val cleaned = cleanText(Jsoup.parseBodyFragment(part).text())
                     cleaned.takeIf { it.isNotEmpty() }
                 }
-                .filterNot { line ->
-                    line.equals(title, ignoreCase = true) ||
-                        (servings != null && numberExtractRe.containsMatchIn(line) &&
-                            line.lowercase(Locale("pl")).let {
-                                it.contains("porcj") || it.contains("sztuk") ||
-                                    it.contains("szt.") || it.equals(cleanText(block.selectFirst("em")?.text().orEmpty()), ignoreCase = true)
-                            })
-                }
+            if (rawBlockLines.isEmpty()) continue
+
+            val firstRaw = rawBlockLines.first()
+            if (nonIngredientHeadingRe.containsMatchIn(firstRaw) || numberedStepRe.containsMatchIn(firstRaw)) {
+                continue
+            }
+
+            val blockLines = rawBlockLines.filterNot { line ->
+                line.equals(title, ignoreCase = true) ||
+                    (emText.isNotEmpty() && line.equals(emText, ignoreCase = true))
+            }
 
             if (blockLines.isEmpty()) continue
             blockLines.forEachIndexed { idx, line ->
@@ -526,8 +534,8 @@ object RecipeHtmlParser {
         val ingredients = normalizeIngredientLines(rawLines)
         if (ingredients.isEmpty()) return null
 
-        val numberedStepRe = Regex("""^\d+\.\s+""")
         val steps = doc.select("p")
+            .filterNot { it.hasClass("has-background") }
             .mapNotNull { cleanText(it.text()).takeIf { s -> numberedStepRe.containsMatchIn(s) } }
             .ifEmpty { extractHtmlSteps(doc) }
 
