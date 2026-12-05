@@ -2,11 +2,13 @@ package pl.shoplist.data.repository
 
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import pl.shoplist.core.TimeUtil
 import pl.shoplist.data.local.AppDatabase
 import pl.shoplist.data.local.AppMode
 import pl.shoplist.data.local.SessionPreferences
+import pl.shoplist.data.local.entity.ItemRouteOrderEntity
 import pl.shoplist.data.local.entity.ShoppingItemEntity
 import pl.shoplist.data.local.entity.ShoppingListEntity
 import pl.shoplist.data.local.entity.SyncStateEntity
@@ -15,6 +17,7 @@ import pl.shoplist.domain.model.DEFAULT_SHOPPING_LIST_NAME
 import pl.shoplist.domain.model.Member
 import pl.shoplist.domain.model.ShoppingItem
 import pl.shoplist.domain.model.ShoppingListSummary
+import java.util.Locale
 
 class RoomShoppingRepository(
     private val db: AppDatabase,
@@ -27,6 +30,7 @@ class RoomShoppingRepository(
     private val memberDao = db.memberDao()
     private val outboxDao = db.outboxDao()
     private val syncStateDao = db.syncStateDao()
+    private val routeOrderDao = db.itemRouteOrderDao()
 
     private fun isServerMode(): Boolean =
         sessionPreferences.state.value.appMode == AppMode.SERVER
@@ -48,8 +52,12 @@ class RoomShoppingRepository(
         }
 
     override fun observeItems(listId: String): Flow<List<ShoppingItem>> =
-        itemDao.observeItemsForList(listId).map { rows ->
-            rows.map { row ->
+        combine(
+            itemDao.observeItemsForList(listId),
+            routeOrderDao.observeAll(),
+            sessionPreferences.state
+        ) { rows, routeRows, session ->
+            val items = rows.map { row ->
                 ShoppingItem(
                     id = row.id,
                     listId = row.listId,
@@ -62,9 +70,25 @@ class RoomShoppingRepository(
                     pendingSync = row.pendingSync
                 )
             }
+            val routeScores = routeRows.associate { it.normalizedName to it.rankScore }
+            StoreRouteSorter.sortItems(
+                items = items,
+                routeScores = routeScores,
+                enabled = session.smartStoreSortEnabled
+            )
         }
 
     override fun observePendingMutationCount(): Flow<Int> = outboxDao.observePendingCount()
+
+    override fun observeFrequentItemNames(): Flow<List<String>> =
+        routeOrderDao.observeFrequentItems().map { rows ->
+            val pl = Locale("pl")
+            rows.map { row ->
+                row.normalizedName.replaceFirstChar { ch ->
+                    if (ch.isLowerCase()) ch.titlecase(pl) else ch.toString()
+                }
+            }
+        }
 
     override fun observeMembers(): Flow<List<Member>> =
         memberDao.observeMembers().map { entities ->
@@ -284,8 +308,32 @@ class RoomShoppingRepository(
 
         db.withTransaction {
             val existing = itemDao.getById(itemId) ?: return@withTransaction
+            val becomingChecked = !existing.checked
+            if (becomingChecked) {
+                val activeItems = itemDao.getActiveItemsForList(existing.listId)
+                val checkedBefore = activeItems.count { it.checked && it.id != itemId }
+                val key = StoreRouteSorter.normalizeKey(existing.name)
+                if (key.isNotEmpty()) {
+                    val prev = routeOrderDao.getByName(key)
+                    StoreRouteSorter.nextRankScore(
+                        existingScore = prev?.rankScore,
+                        existingSamples = prev?.sampleCount ?: 0,
+                        checkedBeforeCount = checkedBefore,
+                        totalActiveCount = activeItems.size
+                    )?.let { (score, samples) ->
+                        routeOrderDao.upsert(
+                            ItemRouteOrderEntity(
+                                normalizedName = key,
+                                rankScore = score,
+                                sampleCount = samples,
+                                lastCheckedAt = System.currentTimeMillis()
+                            )
+                        )
+                    }
+                }
+            }
             val updated = existing.copy(
-                checked = !existing.checked,
+                checked = becomingChecked,
                 updatedAt = now,
                 updatedByUserId = session.userId,
                 updatedByDeviceId = session.deviceId,
@@ -535,5 +583,9 @@ class RoomShoppingRepository(
                 )
             )
         }
+    }
+
+    override suspend fun clearLearnedRouteOrder() {
+        routeOrderDao.deleteAll()
     }
 }

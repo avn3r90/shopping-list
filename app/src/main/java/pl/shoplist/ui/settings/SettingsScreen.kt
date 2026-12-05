@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -95,7 +96,9 @@ fun SettingsScreen(
     updateCheckStatusMessage: String? = null,
     onToggleAutoUpdateCheck: (Boolean) -> Unit = {},
     onCheckUpdatesNow: () -> Unit = {},
-    onDownloadUpdate: (String) -> Unit = {}
+    onDownloadUpdate: (String) -> Unit = {},
+    onToggleSmartStoreSort: (Boolean) -> Unit = {},
+    onResetLearnedRouteOrder: () -> Unit = {}
 ) {
     val clipboard = LocalClipboardManager.current
     var showChangelog by remember { mutableStateOf(false) }
@@ -464,6 +467,71 @@ fun SettingsScreen(
                         } else {
                             Text("Sprawdź aktualizacje teraz")
                         }
+                    }
+                }
+            }
+
+            // 5. Kolejność w sklepie
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Route,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "Kolejność w sklepie",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Sortuj według kolejności odznaczania",
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Text(
+                                text = "Aplikacja zapamiętuje, w jakiej kolejności wrzucasz produkty do koszyka",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = state.session.smartStoreSortEnabled,
+                            onCheckedChange = onToggleSmartStoreSort
+                        )
+                    }
+
+                    var routeResetConfirmed by remember { mutableStateOf(false) }
+                    OutlinedButton(
+                        onClick = {
+                            onResetLearnedRouteOrder()
+                            routeResetConfirmed = true
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            if (routeResetConfirmed) {
+                                "Zapamiętana kolejność wyczyszczona"
+                            } else {
+                                "Resetuj zapamiętaną kolejność"
+                            }
+                        )
                     }
                 }
             }

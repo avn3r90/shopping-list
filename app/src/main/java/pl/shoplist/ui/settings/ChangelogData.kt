@@ -8,6 +8,13 @@ data class ChangelogEntry(
 object AppChangelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            version = "v0.2.5",
+            notes = "• Zapamiętywanie kolejności odznaczania w sklepie i automatyczne sortowanie listy według trasy.\n" +
+                "• Nowe gesty: przesunięcie w prawo = kupione, w lewo = usuń z cofnięciem, dotknięcie nazwy = edycja.\n" +
+                "• Mały kolorowy awatar z inicjałami wyłącznie przy produktach innych osób.\n" +
+                "• Jedno pole dodawania z automatycznym wydzielaniem ilości i podpowiedziami częstych zakupów."
+        ),
+        ChangelogEntry(
             version = "v0.2.4",
             notes = "• Filtrowanie wyników wyszukiwania na rozkoszny.pl wyłącznie do kategorii z przepisami (bez recenzji restauracji i wpisów podróżniczych)."
         ),

@@ -305,7 +305,9 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             },
-                            onDownloadUpdate = { url -> openTrustedUpdateUrl(url) }
+                            onDownloadUpdate = { url -> openTrustedUpdateUrl(url) },
+                            onToggleSmartStoreSort = listsViewModel::setSmartStoreSortEnabled,
+                            onResetLearnedRouteOrder = listsViewModel::clearLearnedRouteOrder
                         )
                     }
 

@@ -39,7 +39,8 @@ data class SessionConfig(
     val availableUpdateNotes: String? = null,
     val dismissedUpdateVersion: String? = null,
     val lastNotifiedUpdateVersion: String? = null,
-    val lastUpdateCheckAtMillis: Long = 0L
+    val lastUpdateCheckAtMillis: Long = 0L,
+    val smartStoreSortEnabled: Boolean = true
 ) {
     val isAuthenticated: Boolean
         get() = appMode == AppMode.SERVER && !deviceToken.isNullOrBlank() && !tokenRevoked
@@ -124,7 +125,8 @@ class SessionPreferences(context: Context) {
             availableUpdateNotes = prefs.getString(KEY_AVAILABLE_UPDATE_NOTES, null),
             dismissedUpdateVersion = prefs.getString(KEY_DISMISSED_UPDATE_VERSION, null),
             lastNotifiedUpdateVersion = prefs.getString(KEY_LAST_NOTIFIED_UPDATE_VERSION, null),
-            lastUpdateCheckAtMillis = prefs.getLong(KEY_LAST_UPDATE_CHECK_AT_MILLIS, 0L)
+            lastUpdateCheckAtMillis = prefs.getLong(KEY_LAST_UPDATE_CHECK_AT_MILLIS, 0L),
+            smartStoreSortEnabled = prefs.getBoolean(KEY_SMART_STORE_SORT_ENABLED, true)
         )
     }
 
@@ -189,6 +191,11 @@ class SessionPreferences(context: Context) {
     fun setAutoUpdateCheckEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_AUTO_UPDATE_CHECK_ENABLED, enabled).apply()
         _state.value = _state.value.copy(autoUpdateCheckEnabled = enabled)
+    }
+
+    fun setSmartStoreSortEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SMART_STORE_SORT_ENABLED, enabled).apply()
+        _state.value = _state.value.copy(smartStoreSortEnabled = enabled)
     }
 
     fun recordUpdateCheckTimestamp(timestampMillis: Long) {
@@ -343,6 +350,7 @@ class SessionPreferences(context: Context) {
         private const val KEY_DISMISSED_UPDATE_VERSION = "dismissed_update_version"
         private const val KEY_LAST_NOTIFIED_UPDATE_VERSION = "last_notified_update_version"
         private const val KEY_LAST_UPDATE_CHECK_AT_MILLIS = "last_update_check_at_millis"
+        private const val KEY_SMART_STORE_SORT_ENABLED = "smart_store_sort_enabled"
 
         fun normalizeServerUrl(raw: String): String {
             val trimmed = raw.trim().trimEnd('/')

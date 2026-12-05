@@ -76,6 +76,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -109,12 +110,14 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import pl.shoplist.data.local.AppMode
+import pl.shoplist.data.repository.QuickAddParser
 import pl.shoplist.data.sync.SyncStatus
 import pl.shoplist.data.sync.WsConnectionState
 import pl.shoplist.domain.model.ShoppingItem
 import pl.shoplist.domain.model.ShoppingListSummary
 import pl.shoplist.notifications.SoundPlayer
 import pl.shoplist.ui.theme.authorNickColor
+import pl.shoplist.ui.theme.contrastingOnColor
 import pl.shoplist.ui.theme.warningAccentColor
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -138,8 +141,7 @@ fun ShoppingListsScreen(
     var editingItem by remember { mutableStateOf<ShoppingItem?>(null) }
     var showCheckedSection by rememberSaveable { mutableStateOf(true) }
 
-    var newItemName by rememberSaveable { mutableStateOf("") }
-    var newItemQty by rememberSaveable { mutableStateOf("") }
+    var newItemInput by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
@@ -298,17 +300,36 @@ fun ShoppingListsScreen(
         },
         bottomBar = {
             if (state.selectedList != null) {
+                val parsed = remember(newItemInput) { QuickAddParser.parse(newItemInput) }
+                val existingUncheckedNames = remember(state.uncheckedItems) {
+                    state.uncheckedItems.mapTo(HashSet()) { it.name }
+                }
+                val suggestions = remember(
+                    newItemInput,
+                    state.frequentItemNames,
+                    existingUncheckedNames
+                ) {
+                    QuickAddParser.filterSuggestions(
+                        rawInput = newItemInput,
+                        frequentNames = state.frequentItemNames,
+                        existingUncheckedNames = existingUncheckedNames
+                    )
+                }
                 QuickAddItemBar(
-                    name = newItemName,
-                    quantity = newItemQty,
-                    onNameChange = { newItemName = it },
-                    onQuantityChange = { newItemQty = it },
+                    input = newItemInput,
+                    parsedQuantity = parsed.quantity,
+                    suggestions = suggestions,
+                    onInputChange = { newItemInput = it },
+                    onSuggestionClick = { suggestion ->
+                        viewModel.addItem(suggestion, parsed.quantity)
+                        soundPlayer?.play()
+                        newItemInput = ""
+                    },
                     onSubmit = {
-                        if (newItemName.isNotBlank()) {
-                            viewModel.addItem(newItemName, newItemQty)
+                        if (parsed.name.isNotBlank()) {
+                            viewModel.addItem(parsed.name, parsed.quantity)
                             soundPlayer?.play()
-                            newItemName = ""
-                            newItemQty = ""
+                            newItemInput = ""
                         }
                     }
                 )
@@ -800,6 +821,7 @@ private fun ShoppingItemCard(
 ) {
     val scope = rememberCoroutineScope()
     val currentOnToggle by rememberUpdatedState(onToggle)
+    val currentOnDelete by rememberUpdatedState(onDelete)
     val entranceScale = remember { Animatable(if (highlightIndex != null) 0.88f else 1f) }
     val entranceAlpha = remember { Animatable(if (highlightIndex != null) 0f else 1f) }
     val glowAlpha = remember { Animatable(if (highlightIndex != null) 1f else 0f) }
@@ -809,20 +831,31 @@ private fun ShoppingItemCard(
 
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { target ->
-            if (target == SwipeToDismissBoxValue.StartToEnd || target == SwipeToDismissBoxValue.EndToStart) {
-                if (!isDeleting) {
-                    currentOnToggle()
-                    true
-                } else {
-                    false
+            when (target) {
+                SwipeToDismissBoxValue.StartToEnd -> {
+                    if (!isDeleting) {
+                        currentOnToggle()
+                        true
+                    } else {
+                        false
+                    }
                 }
-            } else {
-                false
+                SwipeToDismissBoxValue.EndToStart -> {
+                    if (!isDeleting) {
+                        isDeleting = true
+                        currentOnDelete()
+                        true
+                    } else {
+                        false
+                    }
+                }
+                SwipeToDismissBoxValue.Settled -> false
             }
         }
     )
 
     LaunchedEffect(item.id, item.checked) {
+        isDeleting = false
         if (dismissState.currentValue != SwipeToDismissBoxValue.Settled) {
             dismissState.snapTo(SwipeToDismissBoxValue.Settled)
         }
@@ -883,20 +916,21 @@ private fun ShoppingItemCard(
         backgroundContent = {
             val direction = dismissState.dismissDirection
             if (direction != SwipeToDismissBoxValue.Settled) {
-                val bgColor = if (item.checked) {
-                    MaterialTheme.colorScheme.secondaryContainer
-                } else {
-                    MaterialTheme.colorScheme.primaryContainer
+                val isDeleteSwipe = direction == SwipeToDismissBoxValue.EndToStart
+                val bgColor = when {
+                    isDeleteSwipe -> MaterialTheme.colorScheme.errorContainer
+                    item.checked -> MaterialTheme.colorScheme.secondaryContainer
+                    else -> MaterialTheme.colorScheme.primaryContainer
                 }
-                val fgColor = if (item.checked) {
-                    MaterialTheme.colorScheme.onSecondaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onPrimaryContainer
+                val fgColor = when {
+                    isDeleteSwipe -> MaterialTheme.colorScheme.onErrorContainer
+                    item.checked -> MaterialTheme.colorScheme.onSecondaryContainer
+                    else -> MaterialTheme.colorScheme.onPrimaryContainer
                 }
-                val alignment = if (direction == SwipeToDismissBoxValue.StartToEnd) {
-                    Alignment.CenterStart
-                } else {
+                val alignment = if (isDeleteSwipe) {
                     Alignment.CenterEnd
+                } else {
+                    Alignment.CenterStart
                 }
                 Box(
                     modifier = Modifier
@@ -911,16 +945,20 @@ private fun ShoppingItemCard(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
-                            imageVector = if (item.checked) {
-                                Icons.Default.RadioButtonUnchecked
-                            } else {
-                                Icons.Default.CheckCircle
+                            imageVector = when {
+                                isDeleteSwipe -> Icons.Default.DeleteOutline
+                                item.checked -> Icons.Default.RadioButtonUnchecked
+                                else -> Icons.Default.CheckCircle
                             },
                             contentDescription = null,
                             tint = fgColor
                         )
                         Text(
-                            text = if (item.checked) "Przywróć" else "Kupione",
+                            text = when {
+                                isDeleteSwipe -> "Usuń"
+                                item.checked -> "Przywróć"
+                                else -> "Kupione"
+                            },
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                             color = fgColor
                         )
@@ -976,6 +1014,7 @@ private fun ShoppingItemCard(
             Column(
                 modifier = Modifier
                     .weight(1f)
+                    .clickable(enabled = !isDeleting, onClick = onEdit)
                     .graphicsLayer { alpha = contentAlpha }
             ) {
                 Text(
@@ -999,9 +1038,17 @@ private fun ShoppingItemCard(
                     if (!item.quantity.isNullOrBlank()) add(item.quantity)
                     if (isServerMode && item.pendingSync) add("czeka na sync")
                 }
-                val authorNick = if (isServerMode && !item.authorName.isNullOrBlank()) item.authorName else null
+                val otherAuthorNick = if (
+                    isServerMode &&
+                    item.updatedByUserId != currentUserId &&
+                    !item.authorName.isNullOrBlank()
+                ) {
+                    item.authorName
+                } else {
+                    null
+                }
 
-                if (leftParts.isNotEmpty() || authorNick != null) {
+                if (leftParts.isNotEmpty() || otherAuthorNick != null) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1028,26 +1075,41 @@ private fun ShoppingItemCard(
                             Spacer(modifier = Modifier.weight(1f))
                         }
 
-                        if (authorNick != null) {
+                        if (otherAuthorNick != null) {
                             Spacer(modifier = Modifier.width(8.dp))
                             val isLightBg = MaterialTheme.colorScheme.background.luminance() > 0.5f
-                            val nickColor = authorNickColor(
+                            val avatarColor = authorNickColor(
                                 authorId = item.updatedByUserId,
                                 currentUserId = currentUserId,
                                 primaryColor = MaterialTheme.colorScheme.primary,
                                 isLightBackground = isLightBg,
                                 otherAuthorIds = otherAuthorIds
                             )
-                            Text(
-                                text = authorNick,
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontSize = quantityFontSizePt.sp,
-                                    lineHeight = (quantityFontSizePt + 5).sp,
-                                    fontWeight = FontWeight.SemiBold
-                                ),
-                                color = nickColor,
-                                maxLines = 1
-                            )
+                            val initials = remember(otherAuthorNick) {
+                                otherAuthorNick.trim()
+                                    .split(Regex("\\s+"))
+                                    .filter { it.isNotEmpty() }
+                                    .take(2)
+                                    .map { it.first().uppercaseChar() }
+                                    .joinToString("")
+                                    .ifEmpty { "?" }
+                            }
+                            val avatarSize = (quantityFontSizePt + 6).coerceIn(18, 26).dp
+                            Box(
+                                modifier = Modifier
+                                    .size(avatarSize)
+                                    .clip(CircleShape)
+                                    .background(avatarColor),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = initials,
+                                    color = contrastingOnColor(avatarColor),
+                                    fontSize = (quantityFontSizePt - 4).coerceIn(9, 13).sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }
@@ -1131,10 +1193,11 @@ private fun CheckedSectionHeader(
 
 @Composable
 private fun QuickAddItemBar(
-    name: String,
-    quantity: String,
-    onNameChange: (String) -> Unit,
-    onQuantityChange: (String) -> Unit,
+    input: String,
+    parsedQuantity: String?,
+    suggestions: List<String>,
+    onInputChange: (String) -> Unit,
+    onSuggestionClick: (String) -> Unit,
     onSubmit: () -> Unit
 ) {
     Surface(
@@ -1144,43 +1207,55 @@ private fun QuickAddItemBar(
             .fillMaxWidth()
             .imePadding()
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        Column(
+            modifier = Modifier.fillMaxWidth()
         ) {
-            OutlinedTextField(
-                value = name,
-                onValueChange = onNameChange,
-                placeholder = { Text("Dodaj produkt...") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                modifier = Modifier.weight(1.7f)
-            )
-            OutlinedTextField(
-                value = quantity,
-                onValueChange = onQuantityChange,
-                placeholder = { Text("Ilość") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { onSubmit() }),
-                modifier = Modifier.weight(1f)
-            )
-            FilledIconButton(
-                onClick = onSubmit,
-                enabled = name.isNotBlank(),
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ),
-                modifier = Modifier.size(48.dp)
+            if (suggestions.isNotEmpty()) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(suggestions, key = { it }) { suggestion ->
+                        SuggestionChip(
+                            onClick = { onSuggestionClick(suggestion) },
+                            label = { Text(suggestion) }
+                        )
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "Dodaj do listy"
+                OutlinedTextField(
+                    value = input,
+                    onValueChange = onInputChange,
+                    placeholder = { Text("Dodaj produkt (np. 2 butle wody)...") },
+                    supportingText = if (parsedQuantity != null) {
+                        { Text("Ilość: $parsedQuantity") }
+                    } else null,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { onSubmit() }),
+                    modifier = Modifier.weight(1f)
                 )
+                FilledIconButton(
+                    onClick = onSubmit,
+                    enabled = input.isNotBlank(),
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Dodaj do listy"
+                    )
+                }
             }
         }
     }

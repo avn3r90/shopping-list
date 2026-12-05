@@ -48,6 +48,7 @@ data class ShoppingListsUiState(
     val wsState: WsConnectionState = WsConnectionState.DISCONNECTED,
     val lastSyncedVersion: Long = 0L,
     val lastSyncAt: String? = null,
+    val frequentItemNames: List<String> = emptyList(),
     val isLoading: Boolean = true
 ) {
     val selectedList: ShoppingListSummary?
@@ -115,7 +116,8 @@ class ShoppingListsViewModel(
         itemsForSelectedFlow,
         repository.observePendingMutationCount(),
         sessionPreferences.state,
-        syncMetaFlow
+        syncMetaFlow,
+        repository.observeFrequentItemNames()
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         val lists = values[0] as List<ShoppingListSummary>
@@ -126,6 +128,8 @@ class ShoppingListsViewModel(
         val session = values[4] as SessionConfig
         @Suppress("UNCHECKED_CAST")
         val syncMeta = values[5] as Triple<SyncStatus, WsConnectionState, pl.shoplist.data.local.entity.SyncStateEntity?>
+        @Suppress("UNCHECKED_CAST")
+        val frequentNames = values[6] as List<String>
 
         ShoppingListsUiState(
             lists = lists,
@@ -138,6 +142,7 @@ class ShoppingListsViewModel(
             wsState = syncMeta.second,
             lastSyncedVersion = syncMeta.third?.lastSyncedVersion ?: 0L,
             lastSyncAt = syncMeta.third?.lastSyncAt,
+            frequentItemNames = frequentNames,
             isLoading = false
         )
     }.stateIn(
@@ -169,6 +174,16 @@ class ShoppingListsViewModel(
 
     fun setQuantityFontSizePt(fontSizePt: Int) {
         sessionPreferences.setQuantityFontSizePt(fontSizePt)
+    }
+
+    fun setSmartStoreSortEnabled(enabled: Boolean) {
+        sessionPreferences.setSmartStoreSortEnabled(enabled)
+    }
+
+    fun clearLearnedRouteOrder() {
+        viewModelScope.launch {
+            repository.clearLearnedRouteOrder()
+        }
     }
 
     fun setCustomThemeColors(colors: pl.shoplist.ui.theme.CustomThemeColors) {

@@ -8,6 +8,7 @@ import pl.shoplist.domain.model.ShoppingListSummary
 interface ShoppingRepository {
     fun observeLists(): Flow<List<ShoppingListSummary>>
     fun observeItems(listId: String): Flow<List<ShoppingItem>>
+    fun observeFrequentItemNames(): Flow<List<String>>
     fun observePendingMutationCount(): Flow<Int>
     fun observeMembers(): Flow<List<Member>>
 
@@ -31,4 +32,5 @@ interface ShoppingRepository {
     suspend fun resetMockData()
     suspend fun clearAllLocalData()
     suspend fun enqueueLocalDataForServerPush()
+    suspend fun clearLearnedRouteOrder()
 }

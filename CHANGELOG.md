@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.5
+- Zapamiętywanie kolejności odznaczania w sklepie i automatyczne sortowanie listy według trasy zakupów (z przełącznikiem i resetem w Ustawieniach).
+- Gesty na liście: kółko lub przesunięcie w prawo oznacza „kupione”, przesunięcie w lewo usuwa z opcją cofnięcia, a dotknięcie nazwy otwiera edycję.
+- Mały kolorowy awatar z inicjałami wyświetlany wyłącznie przy pozycjach dodanych przez innych użytkowników.
+- Jedno pole szybkiego dodawania z automatycznym wydzielaniem ilości (np. „2 butle wody”) oraz podpowiedziami częstych zakupów.
+
 ## v0.2.4
 - Zawężenie wyszukiwarki `rozkoszny.pl` wyłącznie do polskich kategorii z przepisami (bez recenzji restauracji i artykułów).
 
