@@ -29,8 +29,8 @@ android {
         applicationId = "pl.shoplist"
         minSdk = 26
         targetSdk = 34
-        versionCode = 29
-        versionName = "0.2.7"
+        versionCode = 30
+        versionName = "0.2.8"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

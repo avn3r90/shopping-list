@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.2.8
+- Wbudowany in-app updater (pobieranie pliku APK bezpośrednio w aplikacji z paskiem postępu oraz automatyczne uruchomienie instalatora Androida przez `FileProvider`).
+
 ## v0.2.7
 - Sekcja „Źródła przepisów” w Ustawieniach pozwalająca wyłączyć wybrane serwisy w wyszukiwarce przepisów.
 

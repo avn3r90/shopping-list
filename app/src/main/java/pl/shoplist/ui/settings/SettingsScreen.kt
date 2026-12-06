@@ -36,6 +36,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -67,6 +68,7 @@ import pl.shoplist.data.remote.dto.CreateInviteResponse
 import pl.shoplist.data.sync.SyncStatus
 import pl.shoplist.data.sync.WsConnectionState
 import pl.shoplist.data.update.GitHubReleaseParser
+import pl.shoplist.data.update.UpdateDownloadState
 import pl.shoplist.notifications.NotificationMode
 import pl.shoplist.ui.lists.ShoppingListsUiState
 import pl.shoplist.ui.theme.AppTheme
@@ -96,9 +98,11 @@ fun SettingsScreen(
     onOpenAboutAndLicenses: () -> Unit = {},
     isCheckingUpdates: Boolean = false,
     updateCheckStatusMessage: String? = null,
+    updateDownloadState: UpdateDownloadState = UpdateDownloadState.Idle,
     onToggleAutoUpdateCheck: (Boolean) -> Unit = {},
     onCheckUpdatesNow: () -> Unit = {},
-    onDownloadUpdate: (String) -> Unit = {},
+    onDownloadUpdate: (version: String, url: String) -> Unit = { _, _ -> },
+    onInstallReadyApk: (java.io.File) -> Unit = {},
     onToggleSmartStoreSort: (Boolean) -> Unit = {},
     onResetLearnedRouteOrder: () -> Unit = {},
     onToggleRecipeSite: (RecipeSite, Boolean) -> Unit = { _, _ -> }
@@ -441,11 +445,57 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary
                         )
-                        Button(
-                            onClick = { onDownloadUpdate(pendingUrl!!) },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Pobierz v$pendingVer z GitHuba")
+                        when (updateDownloadState) {
+                            is UpdateDownloadState.Downloading -> {
+                                val pct = updateDownloadState.progressPercent
+                                if (pct != null) {
+                                    LinearProgressIndicator(
+                                        progress = { pct / 100f },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Text(
+                                        text = "Pobieranie aktualizacji: $pct%",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                } else {
+                                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                    Text(
+                                        text = "Pobieranie aktualizacji...",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            is UpdateDownloadState.ReadyToInstall -> {
+                                Button(
+                                    onClick = { onInstallReadyApk(updateDownloadState.apkFile) },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Zainstaluj v${updateDownloadState.versionName}")
+                                }
+                            }
+                            is UpdateDownloadState.Error -> {
+                                Text(
+                                    text = updateDownloadState.message,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                                Button(
+                                    onClick = { onDownloadUpdate(pendingVer!!, pendingUrl!!) },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Spróbuj ponownie (v$pendingVer)")
+                                }
+                            }
+                            UpdateDownloadState.Idle -> {
+                                Button(
+                                    onClick = { onDownloadUpdate(pendingVer!!, pendingUrl!!) },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Pobierz i zainstaluj v$pendingVer")
+                                }
+                            }
                         }
                     } else if (!updateCheckStatusMessage.isNullOrBlank()) {
                         Text(

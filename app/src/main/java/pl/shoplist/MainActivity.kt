@@ -11,7 +11,12 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
@@ -20,6 +25,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
@@ -28,6 +35,9 @@ import pl.shoplist.data.local.AppMode
 import pl.shoplist.data.recipes.RecipeUrlValidator
 import pl.shoplist.data.update.GitHubReleaseParser
 import pl.shoplist.data.update.UpdateCheckResult
+import pl.shoplist.data.update.UpdateDownloadState
+import java.io.File
+import java.util.Locale
 import pl.shoplist.ui.auth.ServerAuthScreen
 import pl.shoplist.ui.auth.ServerAuthViewModel
 import pl.shoplist.ui.lists.ShoppingListsScreen
@@ -114,6 +124,52 @@ class MainActivity : ComponentActivity() {
                 val updateScope = rememberCoroutineScope()
                 var isCheckingUpdates by androidx.compose.runtime.remember { mutableStateOf(false) }
                 var updateCheckStatusMessage by androidx.compose.runtime.remember { mutableStateOf<String?>(null) }
+                var updateDownloadState by androidx.compose.runtime.remember {
+                    mutableStateOf<UpdateDownloadState>(UpdateDownloadState.Idle)
+                }
+
+                fun launchApkInstall(apkFile: File) {
+                    if (container.appUpdateChecker.canRequestPackageInstalls()) {
+                        runCatching {
+                            startActivity(container.appUpdateChecker.createInstallIntent(apkFile))
+                        }
+                    } else {
+                        android.widget.Toast.makeText(
+                            this@MainActivity,
+                            "Włącz „Zezwól z tego źródła” i wróć, aby zainstalować aktualizację",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                        runCatching {
+                            startActivity(container.appUpdateChecker.createUnknownSourcesSettingsIntent())
+                        }
+                    }
+                }
+
+                fun startInAppUpdate(versionName: String, url: String) {
+                    if (!url.lowercase(Locale.ROOT).endsWith(".apk")) {
+                        openTrustedUpdateUrl(url)
+                        return
+                    }
+                    if (updateDownloadState is UpdateDownloadState.Downloading) return
+                    updateDownloadState = UpdateDownloadState.Downloading(null)
+                    updateScope.launch {
+                        val result = container.appUpdateChecker.downloadApk(
+                            url = url,
+                            versionName = versionName,
+                            onProgress = { pct ->
+                                updateDownloadState = UpdateDownloadState.Downloading(pct)
+                            }
+                        )
+                        result.onSuccess { file ->
+                            updateDownloadState = UpdateDownloadState.ReadyToInstall(file, versionName)
+                            launchApkInstall(file)
+                        }.onFailure { err ->
+                            updateDownloadState = UpdateDownloadState.Error(
+                                err.localizedMessage ?: "Błąd pobierania aktualizacji"
+                            )
+                        }
+                    }
+                }
                 val recipesViewModel: RecipesViewModel = viewModel(
                     factory = RecipesViewModel.Factory(
                         recipeRepository = container.recipeRepository,
@@ -285,6 +341,7 @@ class MainActivity : ComponentActivity() {
                             onOpenAboutAndLicenses = { showAboutLicensesScreen = true },
                             isCheckingUpdates = isCheckingUpdates,
                             updateCheckStatusMessage = updateCheckStatusMessage,
+                            updateDownloadState = updateDownloadState,
                             onToggleAutoUpdateCheck = { enabled ->
                                 container.appUpdateChecker.setAutoUpdateCheckEnabled(enabled)
                             },
@@ -305,7 +362,8 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             },
-                            onDownloadUpdate = { url -> openTrustedUpdateUrl(url) },
+                            onDownloadUpdate = { ver, url -> startInAppUpdate(ver, url) },
+                            onInstallReadyApk = { file -> launchApkInstall(file) },
                             onToggleSmartStoreSort = listsViewModel::setSmartStoreSortEnabled,
                             onResetLearnedRouteOrder = listsViewModel::clearLearnedRouteOrder,
                             onToggleRecipeSite = listsViewModel::setRecipeSiteEnabled
@@ -341,33 +399,72 @@ class MainActivity : ComponentActivity() {
                                 pendingVersion != session.dismissedUpdateVersion
                             ) {
                                 val notes = session.availableUpdateNotes?.takeIf { it.isNotBlank() }
+                                val dlState = updateDownloadState
                                 AlertDialog(
                                     onDismissRequest = {
-                                        container.sessionPreferences.dismissAvailableUpdate(pendingVersion)
+                                        if (dlState !is UpdateDownloadState.Downloading) {
+                                            container.sessionPreferences.dismissAvailableUpdate(pendingVersion)
+                                        }
                                     },
                                     title = { Text("Dostępna nowa wersja v$pendingVersion") },
                                     text = {
-                                        Text(
-                                            text = if (notes != null) {
-                                                "Aktualnie używasz v${BuildConfig.VERSION_NAME}.\n\n$notes"
-                                            } else {
-                                                "Aktualnie używasz v${BuildConfig.VERSION_NAME}. Możesz pobrać nową wersję z GitHuba."
+                                        Column {
+                                            Text(
+                                                text = if (notes != null) {
+                                                    "Aktualnie używasz v${BuildConfig.VERSION_NAME}.\n\n$notes"
+                                                } else {
+                                                    "Aktualnie używasz v${BuildConfig.VERSION_NAME}. Możesz pobrać i zainstalować aktualizację bezpośrednio w aplikacji."
+                                                }
+                                            )
+                                            if (dlState is UpdateDownloadState.Downloading) {
+                                                Spacer(modifier = Modifier.height(12.dp))
+                                                val pct = dlState.progressPercent
+                                                if (pct != null) {
+                                                    LinearProgressIndicator(
+                                                        progress = { pct / 100f },
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    )
+                                                    Spacer(modifier = Modifier.height(4.dp))
+                                                    Text("Pobieranie: $pct%")
+                                                } else {
+                                                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                                    Spacer(modifier = Modifier.height(4.dp))
+                                                    Text("Pobieranie...")
+                                                }
+                                            } else if (dlState is UpdateDownloadState.Error) {
+                                                Spacer(modifier = Modifier.height(8.dp))
+                                                Text(dlState.message)
                                             }
-                                        )
+                                        }
                                     },
                                     confirmButton = {
-                                        TextButton(onClick = {
-                                            openTrustedUpdateUrl(pendingUrl)
-                                            container.sessionPreferences.dismissAvailableUpdate(pendingVersion)
-                                        }) {
-                                            Text("Pobierz z GitHuba")
+                                        when (dlState) {
+                                            is UpdateDownloadState.Downloading -> {
+                                                TextButton(onClick = {}, enabled = false) {
+                                                    Text("Pobieranie...")
+                                                }
+                                            }
+                                            is UpdateDownloadState.ReadyToInstall -> {
+                                                TextButton(onClick = { launchApkInstall(dlState.apkFile) }) {
+                                                    Text("Zainstaluj")
+                                                }
+                                            }
+                                            else -> {
+                                                TextButton(onClick = {
+                                                    startInAppUpdate(pendingVersion, pendingUrl)
+                                                }) {
+                                                    Text("Pobierz i zainstaluj")
+                                                }
+                                            }
                                         }
                                     },
                                     dismissButton = {
-                                        TextButton(onClick = {
-                                            container.sessionPreferences.dismissAvailableUpdate(pendingVersion)
-                                        }) {
-                                            Text("Później")
+                                        if (dlState !is UpdateDownloadState.Downloading) {
+                                            TextButton(onClick = {
+                                                container.sessionPreferences.dismissAvailableUpdate(pendingVersion)
+                                            }) {
+                                                Text("Później")
+                                            }
                                         }
                                     }
                                 )

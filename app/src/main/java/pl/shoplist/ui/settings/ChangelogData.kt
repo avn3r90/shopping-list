@@ -8,6 +8,10 @@ data class ChangelogEntry(
 object AppChangelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            version = "v0.2.8",
+            notes = "• Wbudowany aktualizator (in-app updater) — pobieranie z paskiem postępu i uruchamianie instalacji bezpośrednio z aplikacji."
+        ),
+        ChangelogEntry(
             version = "v0.2.7",
             notes = "• Możliwość włączania i wyłączania wybranych źródeł przepisów w Ustawieniach."
         ),

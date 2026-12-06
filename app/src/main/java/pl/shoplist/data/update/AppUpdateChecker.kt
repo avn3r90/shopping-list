@@ -1,6 +1,11 @@
 package pl.shoplist.data.update
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.FileProvider
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -17,6 +22,8 @@ import pl.shoplist.BuildConfig
 import pl.shoplist.ShopListApp
 import pl.shoplist.data.local.SessionPreferences
 import pl.shoplist.notifications.NotificationHelper
+import java.io.File
+import java.io.FileOutputStream
 import java.net.URI
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -32,6 +39,13 @@ sealed interface UpdateCheckResult {
     data class UpdateAvailable(val update: AvailableAppUpdate) : UpdateCheckResult
     data object UpToDate : UpdateCheckResult
     data class Error(val message: String) : UpdateCheckResult
+}
+
+sealed interface UpdateDownloadState {
+    data object Idle : UpdateDownloadState
+    data class Downloading(val progressPercent: Int?) : UpdateDownloadState
+    data class ReadyToInstall(val apkFile: File, val versionName: String) : UpdateDownloadState
+    data class Error(val message: String) : UpdateDownloadState
 }
 
 object GitHubReleaseParser {
@@ -208,6 +222,99 @@ class AppUpdateChecker(
         }
 
         UpdateCheckResult.UpdateAvailable(update)
+    }
+
+    suspend fun downloadApk(
+        url: String,
+        versionName: String,
+        onProgress: (Int?) -> Unit
+    ): Result<File> = withContext(Dispatchers.IO) {
+        if (!GitHubReleaseParser.isTrustedGitHubUrl(url)) {
+            return@withContext Result.failure(IllegalArgumentException("Nieobsługiwany adres aktualizacji"))
+        }
+        val updatesDir = File(appContext.cacheDir, "updates").apply { mkdirs() }
+        updatesDir.listFiles()?.forEach { old ->
+            runCatching { old.delete() }
+        }
+        val safeVersion = versionName.replace(Regex("[^0-9A-Za-z._-]"), "_")
+        val partFile = File(updatesDir, "shoplist-v$safeVersion.apk.part")
+        val targetFile = File(updatesDir, "shoplist-v$safeVersion.apk")
+
+        val req = Request.Builder()
+            .url(url)
+            .header("User-Agent", "ShopListAndroid/${BuildConfig.VERSION_NAME}")
+            .build()
+
+        runCatching {
+            onProgress(null)
+            httpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    error("Błąd pobierania pliku (HTTP ${resp.code})")
+                }
+                val finalUrl = resp.request.url.toString()
+                if (!GitHubReleaseParser.isTrustedGitHubUrl(finalUrl)) {
+                    error("Niebezpieczne przekierowanie pobierania")
+                }
+                val body = resp.body ?: error("Pusta odpowiedź serwera")
+                val totalBytes = body.contentLength()
+                var downloaded = 0L
+                var lastPct = -1
+
+                body.byteStream().use { input ->
+                    FileOutputStream(partFile).use { output ->
+                        val buffer = ByteArray(8192)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read <= 0) break
+                            output.write(buffer, 0, read)
+                            downloaded += read
+                            if (totalBytes > 0L) {
+                                val pct = ((downloaded * 100L) / totalBytes).toInt().coerceIn(0, 100)
+                                if (pct != lastPct) {
+                                    lastPct = pct
+                                    onProgress(pct)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (targetFile.exists()) targetFile.delete()
+            if (!partFile.renameTo(targetFile)) {
+                partFile.copyTo(targetFile, overwrite = true)
+                partFile.delete()
+            }
+            targetFile
+        }.onFailure {
+            runCatching { partFile.delete() }
+        }
+    }
+
+    fun canRequestPackageInstalls(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            appContext.packageManager.canRequestPackageInstalls()
+        } else {
+            true
+        }
+    }
+
+    fun createUnknownSourcesSettingsIntent(): Intent {
+        return Intent(
+            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            Uri.parse("package:${appContext.packageName}")
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    fun createInstallIntent(apkFile: File): Intent {
+        val uri = FileProvider.getUriForFile(
+            appContext,
+            "${appContext.packageName}.fileprovider",
+            apkFile
+        )
+        return Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
     }
 
     companion object {
