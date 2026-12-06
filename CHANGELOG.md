@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.2.9
+- Odświeżony ekran główny listy zakupów: usunięcie ikon ołówka i kosza z wierszy, obszar dotyku kółka 48dp, okrągły awatar 30dp tylko dla pozycji innych użytkowników oraz uproszczony górny pasek (Przepisy + Więcej).
+
 ## v0.2.8
 - Wbudowany in-app updater (pobieranie pliku APK bezpośrednio w aplikacji z paskiem postępu oraz automatyczne uruchomienie instalatora Androida przez `FileProvider`).
 

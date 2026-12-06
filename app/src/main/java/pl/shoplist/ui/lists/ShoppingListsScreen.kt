@@ -38,21 +38,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -185,22 +182,8 @@ fun ShoppingListsScreen(
                 actions = {
                     IconButton(onClick = onOpenRecipes) {
                         Icon(
-                            imageVector = Icons.Default.MenuBook,
+                            imageVector = Icons.AutoMirrored.Filled.MenuBook,
                             contentDescription = "Przepisy"
-                        )
-                    }
-                    if (state.session.appMode == AppMode.SERVER) {
-                        IconButton(onClick = viewModel::syncNow) {
-                            Icon(
-                                imageVector = Icons.Default.Sync,
-                                contentDescription = "Synchronizuj teraz"
-                            )
-                        }
-                    }
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = "Ustawienia i tryb pracy"
                         )
                     }
                     Box {
@@ -228,6 +211,15 @@ fun ShoppingListsScreen(
                                     showCreateListDialog = true
                                 }
                             )
+                            if (state.session.appMode == AppMode.SERVER) {
+                                DropdownMenuItem(
+                                    text = { Text("Synchronizuj teraz") },
+                                    onClick = {
+                                        showMenu = false
+                                        viewModel.syncNow()
+                                    }
+                                )
+                            }
                             if (state.selectedList != null) {
                                 DropdownMenuItem(
                                     text = { Text("Zmień nazwę listy") },
@@ -819,14 +811,11 @@ private fun ShoppingItemCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val scope = rememberCoroutineScope()
     val currentOnToggle by rememberUpdatedState(onToggle)
     val currentOnDelete by rememberUpdatedState(onDelete)
     val entranceScale = remember { Animatable(if (highlightIndex != null) 0.88f else 1f) }
     val entranceAlpha = remember { Animatable(if (highlightIndex != null) 0f else 1f) }
     val glowAlpha = remember { Animatable(if (highlightIndex != null) 1f else 0f) }
-    val exitShift = remember { Animatable(0f) }
-    val exitAlpha = remember { Animatable(1f) }
     var isDeleting by remember { mutableStateOf(false) }
 
     val dismissState = rememberSwipeToDismissBoxState(
@@ -908,8 +897,7 @@ private fun ShoppingItemCard(
             .graphicsLayer {
                 scaleX = entranceScale.value
                 scaleY = entranceScale.value
-                alpha = entranceAlpha.value * exitAlpha.value
-                translationX = exitShift.value
+                alpha = entranceAlpha.value
             },
         enableDismissFromStartToEnd = !isDeleting,
         enableDismissFromEndToStart = !isDeleting,
@@ -978,12 +966,12 @@ private fun ShoppingItemCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .clickable(enabled = !isDeleting, onClick = onToggle),
                 contentAlignment = Alignment.Center
@@ -994,7 +982,11 @@ private fun ShoppingItemCard(
                     } else {
                         Icons.Default.RadioButtonUnchecked
                     },
-                    contentDescription = if (item.checked) "Kupione" else "Do kupienia",
+                    contentDescription = if (item.checked) {
+                        "Oznacz jako niekupione"
+                    } else {
+                        "Oznacz jako kupione"
+                    },
                     tint = if (item.checked) {
                         MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
                     } else {
@@ -1038,108 +1030,65 @@ private fun ShoppingItemCard(
                     if (!item.quantity.isNullOrBlank()) add(item.quantity)
                     if (isServerMode && item.pendingSync) add("czeka na sync")
                 }
-                val otherAuthorNick = if (
-                    isServerMode &&
-                    item.updatedByUserId != currentUserId &&
-                    !item.authorName.isNullOrBlank()
-                ) {
-                    item.authorName
-                } else {
-                    null
-                }
 
-                if (leftParts.isNotEmpty() || otherAuthorNick != null) {
+                if (leftParts.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(2.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (leftParts.isNotEmpty()) {
-                            Text(
-                                text = leftParts.joinToString(" • "),
-                                modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontSize = quantityFontSizePt.sp,
-                                    lineHeight = (quantityFontSizePt + 5).sp,
-                                    fontWeight = FontWeight.Medium
-                                ),
-                                color = if (isServerMode && item.pendingSync) {
-                                    warningAccentColor()
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                    Text(
+                        text = leftParts.joinToString(" • "),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = quantityFontSizePt.sp,
+                            lineHeight = (quantityFontSizePt + 5).sp,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        color = if (isServerMode && item.pendingSync) {
+                            warningAccentColor()
                         } else {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
-
-                        if (otherAuthorNick != null) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            val isLightBg = MaterialTheme.colorScheme.background.luminance() > 0.5f
-                            val avatarColor = authorNickColor(
-                                authorId = item.updatedByUserId,
-                                currentUserId = currentUserId,
-                                primaryColor = MaterialTheme.colorScheme.primary,
-                                isLightBackground = isLightBg,
-                                otherAuthorIds = otherAuthorIds
-                            )
-                            val initials = remember(otherAuthorNick) {
-                                otherAuthorNick.trim()
-                                    .split(Regex("\\s+"))
-                                    .filter { it.isNotEmpty() }
-                                    .take(2)
-                                    .map { it.first().uppercaseChar() }
-                                    .joinToString("")
-                                    .ifEmpty { "?" }
-                            }
-                            val avatarSize = (quantityFontSizePt + 6).coerceIn(18, 26).dp
-                            Box(
-                                modifier = Modifier
-                                    .size(avatarSize)
-                                    .clip(CircleShape)
-                                    .background(avatarColor),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = initials,
-                                    color = contrastingOnColor(avatarColor),
-                                    fontSize = (quantityFontSizePt - 4).coerceIn(9, 13).sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
 
-            IconButton(onClick = onEdit, enabled = !isDeleting) {
-                Icon(
-                    imageVector = Icons.Default.Edit,
-                    contentDescription = "Edytuj produkt",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            IconButton(
-                enabled = !isDeleting,
-                onClick = {
-                    if (isDeleting) return@IconButton
-                    isDeleting = true
-                    scope.launch {
-                        launch { exitShift.animateTo(140f, tween(180)) }
-                        exitAlpha.animateTo(0f, tween(180))
-                        onDelete()
-                    }
-                }
+            val otherAuthorNick = if (
+                isServerMode &&
+                item.updatedByUserId != currentUserId &&
+                !item.authorName.isNullOrBlank()
             ) {
-                Icon(
-                    imageVector = Icons.Default.DeleteOutline,
-                    contentDescription = "Usuń produkt",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                item.authorName
+            } else {
+                null
+            }
+            if (otherAuthorNick != null) {
+                Spacer(modifier = Modifier.width(10.dp))
+                val isLightBg = MaterialTheme.colorScheme.background.luminance() > 0.5f
+                val avatarColor = authorNickColor(
+                    authorId = item.updatedByUserId,
+                    currentUserId = currentUserId,
+                    primaryColor = MaterialTheme.colorScheme.primary,
+                    isLightBackground = isLightBg,
+                    otherAuthorIds = otherAuthorIds
                 )
+                val initial = remember(otherAuthorNick) {
+                    otherAuthorNick.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+                }
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(avatarColor),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = initial,
+                        color = contrastingOnColor(avatarColor),
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = FontWeight.Bold
+                        ),
+                        maxLines = 1
+                    )
+                }
             }
         }
     }
