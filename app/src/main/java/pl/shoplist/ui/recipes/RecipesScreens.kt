@@ -184,19 +184,28 @@ fun RecipeSearchScreen(
 
             Spacer(modifier = Modifier.height(10.dp))
 
+            val visibleSites = remember(state.enabledRecipeSites) {
+                RecipeSite.entries.filter { it in state.enabledRecipeSites }
+            }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item {
-                    FilterChip(
-                        selected = state.filterSite == null,
-                        onClick = { viewModel.onFilterSiteChange(null) },
-                        label = { Text("Wszystkie serwisy") }
-                    )
+                if (visibleSites.size > 1) {
+                    item {
+                        FilterChip(
+                            selected = state.filterSite == null,
+                            onClick = { viewModel.onFilterSiteChange(null) },
+                            label = { Text("Wszystkie serwisy") }
+                        )
+                    }
                 }
-                items(RecipeSite.entries) { site ->
+                items(visibleSites) { site ->
                     val siteColor = siteAccentColor(site)
                     FilterChip(
-                        selected = state.filterSite == site,
-                        onClick = { viewModel.onFilterSiteChange(site) },
+                        selected = state.filterSite == site || visibleSites.size == 1,
+                        onClick = {
+                            if (visibleSites.size > 1) {
+                                viewModel.onFilterSiteChange(site)
+                            }
+                        },
                         label = { Text(site.displayName) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = siteColor,
@@ -219,8 +228,9 @@ fun RecipeSearchScreen(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             CircularProgressIndicator()
                             Spacer(modifier = Modifier.height(12.dp))
+                            val domainsLabel = visibleSites.joinToString(", ") { it.domain }
                             Text(
-                                text = "Przeszukuję aniagotuje.pl, jadlonomia.com, kwestiasmaku.com i rozkoszny.pl...",
+                                text = "Przeszukuję $domainsLabel...",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

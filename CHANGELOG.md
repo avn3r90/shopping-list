@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.2.7
+- Sekcja „Źródła przepisów” w Ustawieniach pozwalająca wyłączyć wybrane serwisy w wyszukiwarce przepisów.
+
 ## v0.2.6
 - Poprawka parsera `jadlonomia.com` dla przepisów bez jawnego nagłówka „Składniki:” (rozpoczynających się po „Czas przygotowania” / `<hr>`).
 

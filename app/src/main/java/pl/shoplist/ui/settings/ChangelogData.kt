@@ -8,6 +8,10 @@ data class ChangelogEntry(
 object AppChangelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            version = "v0.2.7",
+            notes = "• Możliwość włączania i wyłączania wybranych źródeł przepisów w Ustawieniach."
+        ),
+        ChangelogEntry(
             version = "v0.2.6",
             notes = "• Poprawka pobierania przepisów z Jadłonomii bez nagłówka „Składniki:” (np. Fasolka po meksykańsku)."
         ),

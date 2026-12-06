@@ -4,6 +4,7 @@ import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import pl.shoplist.data.recipes.RecipeSite
 import pl.shoplist.notifications.NotificationMode
 import pl.shoplist.ui.theme.AppTheme
 import pl.shoplist.ui.theme.CustomThemeColors
@@ -40,7 +41,8 @@ data class SessionConfig(
     val dismissedUpdateVersion: String? = null,
     val lastNotifiedUpdateVersion: String? = null,
     val lastUpdateCheckAtMillis: Long = 0L,
-    val smartStoreSortEnabled: Boolean = true
+    val smartStoreSortEnabled: Boolean = true,
+    val enabledRecipeSites: Set<RecipeSite> = RecipeSite.entries.toSet()
 ) {
     val isAuthenticated: Boolean
         get() = appMode == AppMode.SERVER && !deviceToken.isNullOrBlank() && !tokenRevoked
@@ -126,8 +128,17 @@ class SessionPreferences(context: Context) {
             dismissedUpdateVersion = prefs.getString(KEY_DISMISSED_UPDATE_VERSION, null),
             lastNotifiedUpdateVersion = prefs.getString(KEY_LAST_NOTIFIED_UPDATE_VERSION, null),
             lastUpdateCheckAtMillis = prefs.getLong(KEY_LAST_UPDATE_CHECK_AT_MILLIS, 0L),
-            smartStoreSortEnabled = prefs.getBoolean(KEY_SMART_STORE_SORT_ENABLED, true)
+            smartStoreSortEnabled = prefs.getBoolean(KEY_SMART_STORE_SORT_ENABLED, true),
+            enabledRecipeSites = parseEnabledRecipeSites(prefs.getString(KEY_ENABLED_RECIPE_SITES, null))
         )
+    }
+
+    private fun parseEnabledRecipeSites(raw: String?): Set<RecipeSite> {
+        if (raw == null) return RecipeSite.entries.toSet()
+        val parsed = raw.split(',')
+            .mapNotNull { token -> runCatching { RecipeSite.valueOf(token.trim()) }.getOrNull() }
+            .toSet()
+        return parsed.ifEmpty { RecipeSite.entries.toSet() }
     }
 
     fun saveFcmTokenState(token: String?, synced: Boolean) {
@@ -196,6 +207,18 @@ class SessionPreferences(context: Context) {
     fun setSmartStoreSortEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_SMART_STORE_SORT_ENABLED, enabled).apply()
         _state.value = _state.value.copy(smartStoreSortEnabled = enabled)
+    }
+
+    fun setRecipeSiteEnabled(site: RecipeSite, enabled: Boolean) {
+        val current = _state.value.enabledRecipeSites
+        val next = if (enabled) {
+            current + site
+        } else {
+            val remaining = current - site
+            if (remaining.isEmpty()) return else remaining
+        }
+        prefs.edit().putString(KEY_ENABLED_RECIPE_SITES, next.joinToString(",") { it.name }).apply()
+        _state.value = _state.value.copy(enabledRecipeSites = next)
     }
 
     fun recordUpdateCheckTimestamp(timestampMillis: Long) {
@@ -351,6 +374,7 @@ class SessionPreferences(context: Context) {
         private const val KEY_LAST_NOTIFIED_UPDATE_VERSION = "last_notified_update_version"
         private const val KEY_LAST_UPDATE_CHECK_AT_MILLIS = "last_update_check_at_millis"
         private const val KEY_SMART_STORE_SORT_ENABLED = "smart_store_sort_enabled"
+        private const val KEY_ENABLED_RECIPE_SITES = "enabled_recipe_sites"
 
         fun normalizeServerUrl(raw: String): String {
             val trimmed = raw.trim().trimEnd('/')

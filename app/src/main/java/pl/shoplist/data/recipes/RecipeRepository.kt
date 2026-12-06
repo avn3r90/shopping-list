@@ -3,6 +3,8 @@ package pl.shoplist.data.recipes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -24,6 +26,9 @@ class RecipeRepository(
         .followRedirects(true)
         .build()
 
+    fun observeEnabledRecipeSites(): Flow<Set<RecipeSite>> =
+        sessionPreferences.state.map { it.enabledRecipeSites }
+
     suspend fun searchRecipes(
         query: String,
         filterSite: RecipeSite? = null
@@ -31,10 +36,13 @@ class RecipeRepository(
         val clean = query.trim()
         require(clean.isNotEmpty()) { "Wpisz nazwę przepisu lub składnika" }
         val encoded = URLEncoder.encode(clean, StandardCharsets.UTF_8.name())
+        val enabledSites = sessionPreferences.state.value.enabledRecipeSites
 
         coroutineScope {
             val aniaDeferred = async<List<RecipeSearchResult>> {
-                if (filterSite == null || filterSite == RecipeSite.ANIA_GOTUJE) {
+                if ((filterSite == null && RecipeSite.ANIA_GOTUJE in enabledSites) ||
+                    filterSite == RecipeSite.ANIA_GOTUJE
+                ) {
                     runCatching {
                         val html = fetchPublicText("https://aniagotuje.pl/szukaj?s=$encoded")
                         RecipeHtmlParser.parseAniaGotujeSearch(html)
@@ -45,7 +53,9 @@ class RecipeRepository(
             }
 
             val jadDeferred = async<List<RecipeSearchResult>> {
-                if (filterSite == null || filterSite == RecipeSite.JADLONOMIA) {
+                if ((filterSite == null && RecipeSite.JADLONOMIA in enabledSites) ||
+                    filterSite == RecipeSite.JADLONOMIA
+                ) {
                     runCatching {
                         val json = fetchPublicText(
                             "https://jadlonomia.com/wp-json/wp/v2/posts?search=$encoded&per_page=10&_embed=wp:featuredmedia&_fields=id,link,title,_links,_embedded"
@@ -58,7 +68,9 @@ class RecipeRepository(
             }
 
             val kwestiaDeferred = async<List<RecipeSearchResult>> {
-                if (filterSite == null || filterSite == RecipeSite.KWESTIA_SMAKU) {
+                if ((filterSite == null && RecipeSite.KWESTIA_SMAKU in enabledSites) ||
+                    filterSite == RecipeSite.KWESTIA_SMAKU
+                ) {
                     runCatching {
                         val html = fetchPublicText(
                             "https://www.kwestiasmaku.com/szukaj?search_api_views_fulltext=$encoded"
@@ -71,7 +83,9 @@ class RecipeRepository(
             }
 
             val rozkosznyDeferred = async<List<RecipeSearchResult>> {
-                if (filterSite == null || filterSite == RecipeSite.ROZKOSZNY) {
+                if ((filterSite == null && RecipeSite.ROZKOSZNY in enabledSites) ||
+                    filterSite == RecipeSite.ROZKOSZNY
+                ) {
                     runCatching {
                         val json = fetchPublicText(
                             "https://www.rozkoszny.pl/wp-json/wp/v2/posts?search=$encoded&categories=41,128,28,70,79,181,1388&per_page=10&_embed=wp:featuredmedia&_fields=id,link,title,_links,_embedded"

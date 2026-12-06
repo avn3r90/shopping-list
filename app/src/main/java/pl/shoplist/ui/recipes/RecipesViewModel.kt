@@ -46,6 +46,7 @@ data class PendingMergeDialogState(
 data class RecipesUiState(
     val searchQuery: String = "",
     val filterSite: RecipeSite? = null,
+    val enabledRecipeSites: Set<RecipeSite> = RecipeSite.entries.toSet(),
     val isSearching: Boolean = false,
     val searchError: String? = null,
     val hasSearched: Boolean = false,
@@ -82,6 +83,24 @@ class RecipesViewModel(
     val events = _events.asSharedFlow()
 
     private var searchJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            recipeRepository.observeEnabledRecipeSites().collect { enabled ->
+                _uiState.update { state ->
+                    val nextFilter = if (state.filterSite != null && state.filterSite !in enabled) {
+                        null
+                    } else {
+                        state.filterSite
+                    }
+                    state.copy(
+                        enabledRecipeSites = enabled,
+                        filterSite = nextFilter
+                    )
+                }
+            }
+        }
+    }
 
     fun onQueryChange(value: String) {
         _uiState.update { it.copy(searchQuery = value, searchError = null) }

@@ -307,7 +307,8 @@ class MainActivity : ComponentActivity() {
                             },
                             onDownloadUpdate = { url -> openTrustedUpdateUrl(url) },
                             onToggleSmartStoreSort = listsViewModel::setSmartStoreSortEnabled,
-                            onResetLearnedRouteOrder = listsViewModel::clearLearnedRouteOrder
+                            onResetLearnedRouteOrder = listsViewModel::clearLearnedRouteOrder,
+                            onToggleRecipeSite = listsViewModel::setRecipeSiteEnabled
                         )
                     }
 

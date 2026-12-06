@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Notifications
@@ -61,6 +62,7 @@ import kotlin.math.roundToInt
 import pl.shoplist.BuildConfig
 import pl.shoplist.data.local.AppMode
 import pl.shoplist.data.local.SessionConfig
+import pl.shoplist.data.recipes.RecipeSite
 import pl.shoplist.data.remote.dto.CreateInviteResponse
 import pl.shoplist.data.sync.SyncStatus
 import pl.shoplist.data.sync.WsConnectionState
@@ -98,7 +100,8 @@ fun SettingsScreen(
     onCheckUpdatesNow: () -> Unit = {},
     onDownloadUpdate: (String) -> Unit = {},
     onToggleSmartStoreSort: (Boolean) -> Unit = {},
-    onResetLearnedRouteOrder: () -> Unit = {}
+    onResetLearnedRouteOrder: () -> Unit = {},
+    onToggleRecipeSite: (RecipeSite, Boolean) -> Unit = { _, _ -> }
 ) {
     val clipboard = LocalClipboardManager.current
     var showChangelog by remember { mutableStateOf(false) }
@@ -532,6 +535,65 @@ fun SettingsScreen(
                                 "Resetuj zapamiętaną kolejność"
                             }
                         )
+                    }
+                }
+            }
+
+            // 6. Źródła przepisów
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.MenuBook,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "Źródła przepisów",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+
+                    Text(
+                        text = "Wybierz serwisy używane w wyszukiwarce przepisów (co najmniej 1 aktywny).",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    val enabledSites = state.session.enabledRecipeSites
+                    RecipeSite.entries.forEach { site ->
+                        val isEnabled = site in enabledSites
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = site.displayName,
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+                                Text(
+                                    text = site.domain,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = isEnabled,
+                                enabled = !isEnabled || enabledSites.size > 1,
+                                onCheckedChange = { checked -> onToggleRecipeSite(site, checked) }
+                            )
+                        }
                     }
                 }
             }

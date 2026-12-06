@@ -186,6 +186,10 @@ class ShoppingListsViewModel(
         }
     }
 
+    fun setRecipeSiteEnabled(site: pl.shoplist.data.recipes.RecipeSite, enabled: Boolean) {
+        sessionPreferences.setRecipeSiteEnabled(site, enabled)
+    }
+
     fun setCustomThemeColors(colors: pl.shoplist.ui.theme.CustomThemeColors) {
         sessionPreferences.setCustomThemeColors(colors, selectCustomTheme = true)
     }
