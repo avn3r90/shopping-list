@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.2.6
+- Poprawka parsera `jadlonomia.com` dla przepisów bez jawnego nagłówka „Składniki:” (rozpoczynających się po „Czas przygotowania” / `<hr>`).
+
 ## v0.2.5
 - Zapamiętywanie kolejności odznaczania w sklepie i automatyczne sortowanie listy według trasy zakupów (z przełącznikiem i resetem w Ustawieniach).
 - Gesty na liście: kółko lub przesunięcie w prawo oznacza „kupione”, przesunięcie w lewo usuwa z opcją cofnięcia, a dotknięcie nazwy otwiera edycję.

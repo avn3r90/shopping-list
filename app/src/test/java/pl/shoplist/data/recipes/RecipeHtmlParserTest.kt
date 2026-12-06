@@ -354,4 +354,36 @@ class RecipeHtmlParserTest {
         assertEquals("Składniki na sos czosnkowy", detail.ingredients[4].group)
         assertEquals(1, detail.steps.size)
     }
+
+    @Test
+    fun `parses jadlonomia RecipeCard without Składniki heading starting after Czas przygotowania`() {
+        val html = """
+            <html><body>
+              <h1>Fasolka po meksykańsku</h1>
+              <div id="RecipeCard">
+                <h2 class="h3" itemprop="name">Fasolka po meksykańsku</h2>
+                <ul class="list-unstyled font-semi-bold">
+                  <li>Czas przygotowania: do 30 minut <span class="none" itemprop="prepTime">30M</span></li>
+                </ul>
+                <hr class="short">
+                <p>2 cebule czerwone<br />3 – 4 łyżki oleju</p>
+                <p>4 puszki fasoli, dowolnej<br />do podania: pieczywo lub ryż</p>
+                <div class="font-bold subtitle big-margin-top">Przygotowanie:</div>
+                <div class="hyphenate"><ol><li>Cebule pokroić w kostkę.</li></ol></div>
+              </div>
+            </body></html>
+        """.trimIndent()
+
+        val detail = RecipeHtmlParser.parseRecipePage(
+            html,
+            "https://jadlonomia.com/przepisy/fasolka-po-meksykansku/",
+            RecipeSite.JADLONOMIA
+        )
+        assertNotNull(detail)
+        assertEquals(4, detail!!.ingredients.size)
+        assertEquals("cebule czerwone", detail.ingredients[0].name)
+        assertEquals(4.0, detail.ingredients[2].qty!!, 0.01)
+        assertEquals("Do podania", detail.ingredients[3].group)
+        assertEquals(1, detail.steps.size)
+    }
 }

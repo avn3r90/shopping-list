@@ -393,12 +393,18 @@ object RecipeHtmlParser {
         val rawLines = mutableListOf<String>()
         var servings: Double? = null
         var inIngredients = false
+        var seenExplicitIngredientsHeading = false
         val steps = mutableListOf<String>()
 
         for (child in card.children()) {
+            val tag = child.tagName().lowercase(Locale.ROOT)
             val txt = cleanText(child.text())
             val lower = txt.lowercase(Locale("pl"))
             if (child.hasClass("subtitle") && lower.contains("składniki")) {
+                if (!seenExplicitIngredientsHeading) {
+                    rawLines.clear()
+                    seenExplicitIngredientsHeading = true
+                }
                 inIngredients = true
                 servingsHeadingRe.find(txt)?.groupValues?.getOrNull(1)?.let { num ->
                     if (num.isNotEmpty()) servings = parseServingsText(num)
@@ -409,6 +415,18 @@ object RecipeHtmlParser {
                 inIngredients = false
                 child.nextElementSibling()?.let { next ->
                     steps.addAll(extractStepsFromElement(next))
+                }
+                continue
+            }
+            if (tag == "ul" && (lower.contains("czas przygotowania") || child.hasClass("list-unstyled"))) {
+                if (!seenExplicitIngredientsHeading) {
+                    inIngredients = true
+                }
+                continue
+            }
+            if (tag == "hr") {
+                if (!seenExplicitIngredientsHeading) {
+                    inIngredients = true
                 }
                 continue
             }
