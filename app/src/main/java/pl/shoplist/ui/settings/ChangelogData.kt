@@ -8,6 +8,11 @@ data class ChangelogEntry(
 object AppChangelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            version = "v0.2.10",
+            notes = "• Przycisk × na podpowiedziach częstych zakupów pozwalający usunąć pojedynczą propozycję bez czyszczenia całej historii.\n" +
+                "• Zaktualizowane odnośniki do repozytorium na GitHubie."
+        ),
+        ChangelogEntry(
             version = "v0.2.9",
             notes = "• Odświeżony ekran listy: brak ikon ołówka i kosza w wierszach (dotknięcie nazwy otwiera edycję, kółko 48dp).\n" +
                 "• Okrągły awatar 30dp z inicjałem tylko przy pozycjach innych domowników.\n" +

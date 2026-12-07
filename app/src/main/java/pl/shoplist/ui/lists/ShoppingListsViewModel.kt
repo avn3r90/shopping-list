@@ -357,6 +357,12 @@ class ShoppingListsViewModel(
         }
     }
 
+    fun removeFrequentSuggestion(name: String) {
+        viewModelScope.launch {
+            repository.removeFrequentItemSuggestion(name)
+        }
+    }
+
     fun loadSampleLocalData() {
         viewModelScope.launch {
             repository.resetMockData()

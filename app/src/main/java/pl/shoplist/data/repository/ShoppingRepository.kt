@@ -32,5 +32,6 @@ interface ShoppingRepository {
     suspend fun resetMockData()
     suspend fun clearAllLocalData()
     suspend fun enqueueLocalDataForServerPush()
+    suspend fun removeFrequentItemSuggestion(name: String)
     suspend fun clearLearnedRouteOrder()
 }

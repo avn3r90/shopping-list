@@ -21,6 +21,9 @@ interface ItemRouteOrderDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: ItemRouteOrderEntity)
 
+    @Query("DELETE FROM item_route_order WHERE normalized_name = :normalizedName")
+    suspend fun deleteByName(normalizedName: String)
+
     @Query("DELETE FROM item_route_order")
     suspend fun deleteAll()
 }

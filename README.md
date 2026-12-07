@@ -2,7 +2,7 @@
 
 Offline-first aplikacja na Androida (Kotlin, Jetpack Compose, Material 3, Room, OkHttp/Retrofit, WorkManager, FCM) zgodna z kontraktem [API.md](./API.md).
 
-> Część serwerowa projektu znajduje się w osobnym repozytorium: **http://git.ez/fi9o/shopping-list-server**
+> Część serwerowa projektu znajduje się w osobnym repozytorium: **https://github.com/avn3r90/shopping-list-server**
 
 ## Pobieranie i aktualizacje (Obtainium)
 

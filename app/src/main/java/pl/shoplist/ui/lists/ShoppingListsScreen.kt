@@ -42,6 +42,7 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -66,6 +67,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -73,7 +75,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -316,6 +317,9 @@ fun ShoppingListsScreen(
                         viewModel.addItem(suggestion, parsed.quantity)
                         soundPlayer?.play()
                         newItemInput = ""
+                    },
+                    onSuggestionRemove = { suggestion ->
+                        viewModel.removeFrequentSuggestion(suggestion)
                     },
                     onSubmit = {
                         if (parsed.name.isNotBlank()) {
@@ -1147,6 +1151,7 @@ private fun QuickAddItemBar(
     suggestions: List<String>,
     onInputChange: (String) -> Unit,
     onSuggestionClick: (String) -> Unit,
+    onSuggestionRemove: (String) -> Unit,
     onSubmit: () -> Unit
 ) {
     Surface(
@@ -1165,9 +1170,25 @@ private fun QuickAddItemBar(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(suggestions, key = { it }) { suggestion ->
-                        SuggestionChip(
+                        InputChip(
+                            selected = false,
                             onClick = { onSuggestionClick(suggestion) },
-                            label = { Text(suggestion) }
+                            label = { Text(suggestion) },
+                            trailingIcon = {
+                                Box(
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clip(CircleShape)
+                                        .clickable { onSuggestionRemove(suggestion) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Usuń podpowiedź $suggestion",
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
                         )
                     }
                 }

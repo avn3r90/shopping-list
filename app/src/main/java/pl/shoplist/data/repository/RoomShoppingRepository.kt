@@ -585,6 +585,13 @@ class RoomShoppingRepository(
         }
     }
 
+    override suspend fun removeFrequentItemSuggestion(name: String) {
+        val key = StoreRouteSorter.normalizeKey(name)
+        if (key.isNotEmpty()) {
+            routeOrderDao.deleteByName(key)
+        }
+    }
+
     override suspend fun clearLearnedRouteOrder() {
         routeOrderDao.deleteAll()
     }

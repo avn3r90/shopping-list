@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.10
+- Dodano przycisk `×` przy podpowiedziach częstych zakupów, umożliwiający usunięcie pojedynczej propozycji bez czyszczenia całej historii.
+- Zaktualizowano odnośniki do repozytorium projektu na `github.com`.
+
 ## v0.2.9
 - Odświeżony ekran główny listy zakupów: usunięcie ikon ołówka i kosza z wierszy, obszar dotyku kółka 48dp, okrągły awatar 30dp tylko dla pozycji innych użytkowników oraz uproszczony górny pasek (Przepisy + Więcej).
 
