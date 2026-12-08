@@ -16,8 +16,8 @@ class SoundPlayer(
 ) {
 
     private var soundPool: SoundPool? = null
-    private var dingSoundId: Int = 0
-    private var loaded = false
+    private val soundIds = mutableMapOf<NotificationSound, Int>()
+    private val loadedSampleIds = mutableSetOf<Int>()
 
     init {
         runCatching {
@@ -30,10 +30,14 @@ class SoundPlayer(
                 .setAudioAttributes(attrs)
                 .build()
                 .also { pool ->
-                    pool.setOnLoadCompleteListener { _, _, status ->
-                        if (status == 0) loaded = true
+                    pool.setOnLoadCompleteListener { _, sampleId, status ->
+                        if (status == 0) loadedSampleIds.add(sampleId)
                     }
-                    dingSoundId = pool.load(context, R.raw.ding, 1)
+                    soundIds[NotificationSound.DING] = pool.load(context, R.raw.ding, 1)
+                    soundIds[NotificationSound.CLICK] = pool.load(context, R.raw.click, 1)
+                    soundIds[NotificationSound.WHISTLE] = pool.load(context, R.raw.whistle, 1)
+                    soundIds[NotificationSound.POP] = pool.load(context, R.raw.pop, 1)
+                    soundIds[NotificationSound.CHIME] = pool.load(context, R.raw.chime, 1)
                 }
         }
     }
@@ -43,11 +47,20 @@ class SoundPlayer(
             NotificationMode.SILENT -> return
             NotificationMode.VIBRATION -> vibrateShort()
             NotificationMode.SOUND -> {
-                if (!loaded) return
-                runCatching {
-                    soundPool?.play(dingSoundId, 0.85f, 0.85f, 1, 0, 1.0f)
-                }
+                playSound(sessionPreferences.state.value.notificationSound)
             }
+        }
+    }
+
+    fun playPreview(sound: NotificationSound) {
+        playSound(sound)
+    }
+
+    private fun playSound(sound: NotificationSound) {
+        val sampleId = soundIds[sound] ?: return
+        if (sampleId !in loadedSampleIds) return
+        runCatching {
+            soundPool?.play(sampleId, 0.85f, 0.85f, 1, 0, 1.0f)
         }
     }
 
@@ -69,6 +82,7 @@ class SoundPlayer(
     fun release() {
         runCatching { soundPool?.release() }
         soundPool = null
-        loaded = false
+        soundIds.clear()
+        loadedSampleIds.clear()
     }
 }

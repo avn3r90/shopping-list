@@ -337,6 +337,10 @@ class MainActivity : ComponentActivity() {
                             },
                             onTestNotification = listsViewModel::sendTestNotification,
                             onSetNotificationMode = listsViewModel::setNotificationMode,
+                            onSetNotificationSound = { sound ->
+                                listsViewModel.setNotificationSound(sound)
+                                container.soundPlayer.playPreview(sound)
+                            },
                             onOpenThemeCreator = { showThemeCreatorScreen = true },
                             onOpenAboutAndLicenses = { showAboutLicensesScreen = true },
                             isCheckingUpdates = isCheckingUpdates,

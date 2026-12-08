@@ -70,6 +70,7 @@ import pl.shoplist.data.sync.WsConnectionState
 import pl.shoplist.data.update.GitHubReleaseParser
 import pl.shoplist.data.update.UpdateDownloadState
 import pl.shoplist.notifications.NotificationMode
+import pl.shoplist.notifications.NotificationSound
 import pl.shoplist.ui.lists.ShoppingListsUiState
 import pl.shoplist.ui.theme.AppTheme
 
@@ -94,6 +95,7 @@ fun SettingsScreen(
     onRequestNotificationPermission: () -> Unit,
     onTestNotification: () -> Unit,
     onSetNotificationMode: (NotificationMode) -> Unit = {},
+    onSetNotificationSound: (NotificationSound) -> Unit = {},
     onOpenThemeCreator: () -> Unit = {},
     onOpenAboutAndLicenses: () -> Unit = {},
     isCheckingUpdates: Boolean = false,
@@ -354,6 +356,20 @@ fun SettingsScreen(
                                 selected = mode == state.session.notificationMode,
                                 onClick = { onSetNotificationMode(mode) },
                                 label = { Text(mode.label) }
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "Dźwięk listy (podgląd po dotknięciu)",
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(NotificationSound.entries) { sound ->
+                            FilterChip(
+                                selected = sound == state.session.notificationSound,
+                                onClick = { onSetNotificationSound(sound) },
+                                label = { Text(sound.label) }
                             )
                         }
                     }

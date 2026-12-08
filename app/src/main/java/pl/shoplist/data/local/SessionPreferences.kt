@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import pl.shoplist.data.recipes.RecipeSite
 import pl.shoplist.notifications.NotificationMode
+import pl.shoplist.notifications.NotificationSound
 import pl.shoplist.ui.theme.AppTheme
 import pl.shoplist.ui.theme.CustomThemeColors
 
@@ -29,6 +30,7 @@ data class SessionConfig(
     val lastFcmToken: String? = null,
     val fcmTokenSynced: Boolean = false,
     val notificationMode: NotificationMode = NotificationMode.SOUND,
+    val notificationSound: NotificationSound = NotificationSound.DING,
     val customThemeColors: CustomThemeColors = CustomThemeColors(),
     val fontSizePt: Int = DEFAULT_FONT_SIZE_PT,
     val itemFontSizePt: Int = DEFAULT_ITEM_FONT_SIZE_PT,
@@ -85,6 +87,9 @@ class SessionPreferences(context: Context) {
         val rawMode2 = prefs.getString(KEY_NOTIFICATION_MODE, NotificationMode.SOUND.name)
         val notifMode = runCatching { NotificationMode.valueOf(rawMode2 ?: NotificationMode.SOUND.name) }
             .getOrDefault(NotificationMode.SOUND)
+        val rawSound = prefs.getString(KEY_NOTIFICATION_SOUND, NotificationSound.DING.name)
+        val notifSound = runCatching { NotificationSound.valueOf(rawSound ?: NotificationSound.DING.name) }
+            .getOrDefault(NotificationSound.DING)
         val defaults = CustomThemeColors()
         val customTheme = CustomThemeColors(
             backgroundArgb = prefs.getLong(KEY_CUSTOM_BG, defaults.backgroundArgb),
@@ -110,6 +115,7 @@ class SessionPreferences(context: Context) {
             lastFcmToken = prefs.getString(KEY_LAST_FCM_TOKEN, null),
             fcmTokenSynced = prefs.getBoolean(KEY_FCM_TOKEN_SYNCED, false),
             notificationMode = notifMode,
+            notificationSound = notifSound,
             customThemeColors = customTheme,
             fontSizePt = SessionConfig.clampFontSizePt(
                 prefs.getInt(KEY_FONT_SIZE_PT, SessionConfig.DEFAULT_FONT_SIZE_PT)
@@ -152,6 +158,11 @@ class SessionPreferences(context: Context) {
     fun setNotificationMode(mode: NotificationMode) {
         prefs.edit().putString(KEY_NOTIFICATION_MODE, mode.name).apply()
         _state.value = _state.value.copy(notificationMode = mode)
+    }
+
+    fun setNotificationSound(sound: NotificationSound) {
+        prefs.edit().putString(KEY_NOTIFICATION_SOUND, sound.name).apply()
+        _state.value = _state.value.copy(notificationSound = sound)
     }
 
     fun setAppTheme(theme: AppTheme) {
@@ -357,6 +368,7 @@ class SessionPreferences(context: Context) {
         private const val KEY_LAST_FCM_TOKEN = "last_fcm_token"
         private const val KEY_FCM_TOKEN_SYNCED = "fcm_token_synced"
         private const val KEY_NOTIFICATION_MODE = "notification_mode"
+        private const val KEY_NOTIFICATION_SOUND = "notification_sound"
         private const val KEY_CUSTOM_BG = "custom_theme_bg"
         private const val KEY_CUSTOM_SURFACE = "custom_theme_surface"
         private const val KEY_CUSTOM_PRIMARY = "custom_theme_primary"

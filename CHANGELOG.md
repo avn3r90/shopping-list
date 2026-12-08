@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.2.11
+- Dodano 4 nowe dźwięki akcji na liście (`Klik`, `Gwizd`, `Pop`, `Akord` obok dotychczasowego `Dzwonka`) oraz możliwość ich wyboru z podglądem w **Ustawieniach → Powiadomienia i FCM**.
+
 ## v0.2.10
 - Dodano przycisk `×` przy podpowiedziach częstych zakupów, umożliwiający usunięcie pojedynczej propozycji bez czyszczenia całej historii.
 - Zaktualizowano odnośniki do repozytorium projektu na `github.com`.

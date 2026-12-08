@@ -8,6 +8,10 @@ data class ChangelogEntry(
 object AppChangelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            version = "v0.2.11",
+            notes = "• Wybór dźwięku listy w Ustawieniach (Dzwonek, Klik, Gwizd, Pop, Akord) z natychmiastowym podglądem po dotknięciu."
+        ),
+        ChangelogEntry(
             version = "v0.2.10",
             notes = "• Przycisk × na podpowiedziach częstych zakupów pozwalający usunąć pojedynczą propozycję bez czyszczenia całej historii.\n" +
                 "• Zaktualizowane odnośniki do repozytorium na GitHubie."

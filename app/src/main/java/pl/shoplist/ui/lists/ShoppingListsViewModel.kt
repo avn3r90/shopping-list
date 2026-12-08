@@ -36,6 +36,7 @@ import pl.shoplist.domain.model.sortedCompletedLast
 import pl.shoplist.notifications.FcmTokenManager
 import pl.shoplist.notifications.NotificationHelper
 import pl.shoplist.notifications.NotificationMode
+import pl.shoplist.notifications.NotificationSound
 
 data class ShoppingListsUiState(
     val lists: List<ShoppingListSummary> = emptyList(),
@@ -196,6 +197,10 @@ class ShoppingListsViewModel(
 
     fun setNotificationMode(mode: NotificationMode) {
         sessionPreferences.setNotificationMode(mode)
+    }
+
+    fun setNotificationSound(sound: NotificationSound) {
+        sessionPreferences.setNotificationSound(sound)
     }
 
     fun reopenOnboardingWizard() {
