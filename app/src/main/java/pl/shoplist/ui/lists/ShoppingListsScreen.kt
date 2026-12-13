@@ -16,6 +16,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -137,6 +138,7 @@ fun ShoppingListsScreen(
     var showRenameListDialog by remember { mutableStateOf(false) }
     var showDeleteListConfirm by remember { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<ShoppingItem?>(null) }
+    var movingItem by remember { mutableStateOf<ShoppingItem?>(null) }
     var showCheckedSection by rememberSaveable { mutableStateOf(true) }
 
     var newItemInput by rememberSaveable { mutableStateOf("") }
@@ -471,6 +473,7 @@ fun ShoppingListsScreen(
                                     soundPlayer?.play()
                                 },
                                 onEdit = { editingItem = item },
+                                onLongClick = { movingItem = item },
                                 onDelete = { viewModel.deleteItem(item) }
                             )
                         }
@@ -511,6 +514,7 @@ fun ShoppingListsScreen(
                                                 soundPlayer?.play()
                                             },
                                             onEdit = { editingItem = item },
+                                            onLongClick = { movingItem = item },
                                             onDelete = { viewModel.deleteItem(item) }
                                         )
                                     }
@@ -589,6 +593,22 @@ fun ShoppingListsScreen(
             onSave = { name, qty ->
                 viewModel.updateItem(item.id, name, qty)
                 editingItem = null
+            }
+        )
+    }
+
+    movingItem?.let { item ->
+        MoveItemDialog(
+            item = item,
+            otherLists = state.lists.filter { it.id != item.listId },
+            onDismiss = { movingItem = null },
+            onMoveToList = { targetList ->
+                viewModel.moveItemToList(item, targetList)
+                movingItem = null
+            },
+            onCreateAndMove = { listName, isPrivate ->
+                viewModel.createListAndMoveItem(item, listName, isPrivate)
+                movingItem = null
             }
         )
     }
@@ -800,7 +820,7 @@ private fun ListSelectorChip(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 private fun ShoppingItemCard(
     item: ShoppingItem,
@@ -813,6 +833,7 @@ private fun ShoppingItemCard(
     modifier: Modifier = Modifier,
     onToggle: () -> Unit,
     onEdit: () -> Unit,
+    onLongClick: () -> Unit,
     onDelete: () -> Unit
 ) {
     val currentOnToggle by rememberUpdatedState(onToggle)
@@ -977,7 +998,11 @@ private fun ShoppingItemCard(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape)
-                    .clickable(enabled = !isDeleting, onClick = onToggle),
+                    .combinedClickable(
+                        enabled = !isDeleting,
+                        onClick = onToggle,
+                        onLongClick = onLongClick
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -1010,7 +1035,11 @@ private fun ShoppingItemCard(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .clickable(enabled = !isDeleting, onClick = onEdit)
+                    .combinedClickable(
+                        enabled = !isDeleting,
+                        onClick = onEdit,
+                        onLongClick = onLongClick
+                    )
                     .graphicsLayer { alpha = contentAlpha }
             ) {
                 Text(
@@ -1400,6 +1429,137 @@ private fun EditItemDialog(
                 enabled = name.isNotBlank()
             ) {
                 Text("Zapisz")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Anuluj")
+            }
+        }
+    )
+}
+
+@Composable
+private fun MoveItemDialog(
+    item: ShoppingItem,
+    otherLists: List<ShoppingListSummary>,
+    onDismiss: () -> Unit,
+    onMoveToList: (ShoppingListSummary) -> Unit,
+    onCreateAndMove: (String, Boolean) -> Unit
+) {
+    var newListName by remember { mutableStateOf("") }
+    var isPrivate by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Przenieś produkt") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val itemLabel = if (!item.quantity.isNullOrBlank()) {
+                    "„${item.name}” (${item.quantity})"
+                } else {
+                    "„${item.name}”"
+                }
+                Text(
+                    text = itemLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                if (otherLists.isNotEmpty()) {
+                    Text(
+                        text = "Wybierz listę docelową:",
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        otherLists.forEach { target ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { onMoveToList(target) }
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    if (target.isPrivate) {
+                                        Icon(
+                                            imageVector = Icons.Default.Lock,
+                                            contentDescription = "Lista prywatna",
+                                            modifier = Modifier.size(16.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Text(
+                                        text = target.name,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${target.uncheckedCount}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Text(
+                        text = "Brak innych list — utwórz nową poniżej.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
+
+                Text(
+                    text = "Lub utwórz nową listę i przenieś:",
+                    style = MaterialTheme.typography.labelLarge
+                )
+                OutlinedTextField(
+                    value = newListName,
+                    onValueChange = { newListName = it },
+                    label = { Text("Nazwa nowej listy") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { isPrivate = !isPrivate }
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = isPrivate,
+                        onCheckedChange = { isPrivate = it }
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Lista prywatna",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onCreateAndMove(newListName, isPrivate) },
+                enabled = newListName.isNotBlank()
+            ) {
+                Text("Utwórz i przenieś")
             }
         },
         dismissButton = {

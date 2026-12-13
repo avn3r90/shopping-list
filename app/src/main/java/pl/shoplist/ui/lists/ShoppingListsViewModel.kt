@@ -346,6 +346,24 @@ class ShoppingListsViewModel(
         }
     }
 
+    fun moveItemToList(item: ShoppingItem, targetList: ShoppingListSummary) {
+        if (item.listId == targetList.id) return
+        viewModelScope.launch {
+            repository.moveItemToList(item.id, targetList.id)
+            _events.emit(ShoppingUiEvent.Message("Przeniesiono „${item.name}” na listę „${targetList.name}”"))
+        }
+    }
+
+    fun createListAndMoveItem(item: ShoppingItem, listName: String, isPrivate: Boolean = false) {
+        val clean = listName.trim()
+        if (clean.isEmpty()) return
+        viewModelScope.launch {
+            val newListId = repository.createList(clean, isPrivate)
+            repository.moveItemToList(item.id, newListId)
+            _events.emit(ShoppingUiEvent.Message("Utworzono listę „$clean” i przeniesiono „${item.name}”"))
+        }
+    }
+
     fun restoreItem(itemId: String) {
         viewModelScope.launch {
             repository.restoreItem(itemId)

@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.2.12
+- Długie przytrzymanie (`long tap`) pozycji na liście otwiera okno przenoszenia produktu na inną istniejącą listę albo utworzenia nowej listy i natychmiastowego przeniesienia.
+
 ## v0.2.11
 - Dodano 4 nowe dźwięki akcji na liście (`Klik`, `Gwizd`, `Pop`, `Akord` obok dotychczasowego `Dzwonka`) oraz możliwość ich wyboru z podglądem w **Ustawieniach → Powiadomienia i FCM**.
 

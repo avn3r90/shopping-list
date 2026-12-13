@@ -373,6 +373,51 @@ class RoomShoppingRepository(
         if (serverMode) onLocalMutationRecorded()
     }
 
+    override suspend fun moveItemToList(itemId: String, targetListId: String) {
+        val session = sessionPreferences.state.value
+        val serverMode = isServerMode()
+        val now = TimeUtil.nowUtcIso()
+
+        db.withTransaction {
+            val existing = itemDao.getById(itemId) ?: return@withTransaction
+            if (existing.listId == targetListId) return@withTransaction
+
+            val deleted = existing.copy(
+                deleted = true,
+                updatedAt = now,
+                updatedByUserId = session.userId,
+                updatedByDeviceId = session.deviceId,
+                pendingSync = serverMode
+            )
+            itemDao.upsert(deleted)
+            if (serverMode) {
+                val pending = outboxDao.getForEntity(itemId)
+                val decision = OutboxPlanner.planItemDelete(deleted, pending)
+                outboxDao.deleteForEntity(itemId)
+                decision.mutation?.let { outboxDao.insert(it) }
+            }
+
+            val movedEntity = ShoppingItemEntity(
+                id = TimeUtil.newUuid(),
+                listId = targetListId,
+                name = existing.name,
+                quantity = existing.quantity,
+                checked = existing.checked,
+                deleted = false,
+                updatedAt = now,
+                updatedByUserId = session.userId,
+                updatedByDeviceId = session.deviceId,
+                version = 0L,
+                pendingSync = serverMode
+            )
+            itemDao.upsert(movedEntity)
+            if (serverMode) {
+                outboxDao.insert(OutboxPlanner.planItemUpsert(movedEntity))
+            }
+        }
+        if (serverMode) onLocalMutationRecorded()
+    }
+
     override suspend fun restoreItem(itemId: String) {
         val session = sessionPreferences.state.value
         val serverMode = isServerMode()

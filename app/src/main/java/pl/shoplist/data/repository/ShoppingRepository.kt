@@ -22,6 +22,7 @@ interface ShoppingRepository {
     suspend fun updateItem(itemId: String, name: String, quantity: String?)
     suspend fun toggleItemChecked(itemId: String)
     suspend fun deleteItem(itemId: String)
+    suspend fun moveItemToList(itemId: String, targetListId: String)
     suspend fun restoreItem(itemId: String)
     suspend fun clearCheckedItems(listId: String): Int
 
