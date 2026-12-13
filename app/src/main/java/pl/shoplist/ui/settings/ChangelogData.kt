@@ -8,6 +8,11 @@ data class ChangelogEntry(
 object AppChangelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            version = "v0.2.13",
+            notes = "• Pełne podświetlenie całego kafelka pozycji przy dotknięciu i długim przytrzymaniu.\n" +
+                "• Wzmocnione pobieranie kroków przygotowania dla przepisów z Jadłonomii."
+        ),
+        ChangelogEntry(
             version = "v0.2.12",
             notes = "• Długie przytrzymanie pozycji na liście pozwala przenieść ją na inną listę lub utworzyć nową listę i od razu ją tam przenieść."
         ),

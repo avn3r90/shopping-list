@@ -393,6 +393,7 @@ object RecipeHtmlParser {
         val rawLines = mutableListOf<String>()
         var servings: Double? = null
         var inIngredients = false
+        var inSteps = false
         var seenExplicitIngredientsHeading = false
         val steps = mutableListOf<String>()
 
@@ -406,15 +407,25 @@ object RecipeHtmlParser {
                     seenExplicitIngredientsHeading = true
                 }
                 inIngredients = true
+                inSteps = false
                 servingsHeadingRe.find(txt)?.groupValues?.getOrNull(1)?.let { num ->
                     if (num.isNotEmpty()) servings = parseServingsText(num)
                 }
                 continue
             }
-            if (child.hasClass("subtitle") && (lower.contains("przygotowanie") || lower.contains("wykonanie"))) {
+            val isStepsHeading = (child.hasClass("subtitle") || tag in listOf("h2", "h3", "h4", "h5") || (tag == "p" && txt.length <= 60)) &&
+                !lower.contains("czas przygotowania") &&
+                (lower.contains("przygotowanie") || lower.contains("wykonanie") || lower.contains("sposób przygotowania") || lower.contains("instrukcj"))
+            if (isStepsHeading) {
                 inIngredients = false
-                child.nextElementSibling()?.let { next ->
-                    steps.addAll(extractStepsFromElement(next))
+                inSteps = true
+                continue
+            }
+            if (inSteps) {
+                if (child.id().equals("TryOther", ignoreCase = true)) {
+                    inSteps = false
+                } else {
+                    steps.addAll(extractStepsFromElement(child))
                 }
                 continue
             }

@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.13
+- Poprawiono efekt zaznaczenia (ripple) przy dotknięciu i długim przytrzymaniu pozycji, aby obejmował cały kafelek produktu zamiast samej kolumny tekstu.
+- Wzmocniono parser `jadlonomia.com` tak, aby zbierał wszystkie kolejne akapity i listy po nagłówku „Przygotowanie”.
+
 ## v0.2.12
 - Długie przytrzymanie (`long tap`) pozycji na liście otwiera okno przenoszenia produktu na inną istniejącą listę albo utworzenia nowej listy i natychmiastowego przeniesienia.
 

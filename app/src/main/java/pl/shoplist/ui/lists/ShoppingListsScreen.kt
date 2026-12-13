@@ -981,7 +981,14 @@ private fun ShoppingItemCard(
         }
     ) {
         Card(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .combinedClickable(
+                    enabled = !isDeleting,
+                    onClick = onEdit,
+                    onLongClick = onLongClick
+                ),
             shape = RoundedCornerShape(14.dp),
             border = if (glowAlpha.value > 0.02f) {
                 BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = glowAlpha.value))
@@ -998,11 +1005,7 @@ private fun ShoppingItemCard(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape)
-                    .combinedClickable(
-                        enabled = !isDeleting,
-                        onClick = onToggle,
-                        onLongClick = onLongClick
-                    ),
+                    .clickable(enabled = !isDeleting, onClick = onToggle),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -1035,11 +1038,6 @@ private fun ShoppingItemCard(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .combinedClickable(
-                        enabled = !isDeleting,
-                        onClick = onEdit,
-                        onLongClick = onLongClick
-                    )
                     .graphicsLayer { alpha = contentAlpha }
             ) {
                 Text(

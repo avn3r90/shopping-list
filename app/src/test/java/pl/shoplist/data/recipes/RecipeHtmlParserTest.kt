@@ -386,4 +386,49 @@ class RecipeHtmlParserTest {
         assertEquals("Do podania", detail.ingredients[3].group)
         assertEquals(1, detail.steps.size)
     }
+
+    @Test
+    fun `parses jadlonomia weganski gulasz wegierski with groups and full steps`() {
+        val html = """
+            <html><body>
+              <h1>Wegański gulasz węgierski</h1>
+              <div id="RecipeCard">
+                <h2 class="h3" itemprop="name">Wegański gulasz węgierski</h2>
+                <ul class="list-unstyled font-semi-bold">
+                  <li>Czas przygotowania: do 45 minut <span class="none" itemprop="prepTime">45M</span></li>
+                </ul>
+                <hr class="short">
+                <div class="font-bold subtitle">Składniki na 5 - 6 porcji:</div>
+                <p><strong>Składniki na pastę gulaszową:</strong><br />2 cebule<br />4 łyżki oleju</p>
+                <p>2 łyżki słodkiej papryki<br />1 łyżka ostrej papryki</p>
+                <p><strong>Składniki na gulasz:</strong><br />2 marchewki / 500 g<br />500 g pieczarek<br />do podania: bułeczka lub ulubiona kasza</p>
+                <div class="font-bold subtitle big-margin-top">Przygotowanie:</div>
+                <div class="hyphenate">
+                  <ol>
+                    <li>Cebulę pokroić w półksiężyce i dusić z przyprawami.</li>
+                    <li>Warzywa korzeniowe podsmażyć z pieczarkami i połączyć z pastą.</li>
+                  </ol>
+                  <p>Porady:</p>
+                  <ul>
+                    <li>Ilość oleju użytego do cebuli nie może być mniejsza.</li>
+                  </ul>
+                </div>
+              </div>
+            </body></html>
+        """.trimIndent()
+
+        val detail = RecipeHtmlParser.parseRecipePage(
+            html,
+            "https://jadlonomia.com/przepisy/weganski-gulasz-wegierski/",
+            RecipeSite.JADLONOMIA
+        )
+        assertNotNull(detail)
+        assertEquals(7, detail!!.ingredients.size)
+        assertEquals("Składniki na pastę gulaszową", detail.ingredients[0].group)
+        assertEquals("Składniki na gulasz", detail.ingredients[4].group)
+        assertEquals("Do podania", detail.ingredients[6].group)
+        assertEquals(3, detail.steps.size)
+        assertTrue(detail.steps[0].contains("Cebulę pokroić"))
+        assertTrue(detail.steps[2].contains("Ilość oleju"))
+    }
 }
