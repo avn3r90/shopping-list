@@ -8,6 +8,10 @@ data class ChangelogEntry(
 object AppChangelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            version = "v0.2.14",
+            notes = "• Poprawka wbudowanego aktualizatora (wybór najnowszego wydania z plikiem APK i poprawiony workflow budowania na GitHub Actions)."
+        ),
+        ChangelogEntry(
             version = "v0.2.13",
             notes = "• Pełne podświetlenie całego kafelka pozycji przy dotknięciu i długim przytrzymaniu.\n" +
                 "• Wzmocnione pobieranie kroków przygotowania dla przepisów z Jadłonomii."

@@ -454,10 +454,11 @@ class MainActivity : ComponentActivity() {
                                                 }
                                             }
                                             else -> {
+                                                val isDirectApk = pendingUrl.lowercase(Locale.ROOT).endsWith(".apk")
                                                 TextButton(onClick = {
                                                     startInAppUpdate(pendingVersion, pendingUrl)
                                                 }) {
-                                                    Text("Pobierz i zainstaluj")
+                                                    Text(if (isDirectApk) "Pobierz i zainstaluj" else "Otwórz na GitHubie")
                                                 }
                                             }
                                         }

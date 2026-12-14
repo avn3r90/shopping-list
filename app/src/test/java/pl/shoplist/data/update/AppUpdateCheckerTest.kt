@@ -86,4 +86,36 @@ class AppUpdateCheckerTest {
         assertFalse(GitHubReleaseParser.isTrustedGitHubUrl("http://github.com/avn3r90/shopping-list"))
         assertFalse(GitHubReleaseParser.isTrustedGitHubUrl("https://evil-github.com/file.apk"))
     }
+
+    @Test
+    fun `parseReleasesList prefers newest release with apk asset over newer release without apk`() {
+        val json = """
+            [
+              {
+                "tag_name": "v0.2.13",
+                "draft": false,
+                "prerelease": false,
+                "html_url": "https://github.com/avn3r90/shopping-list/releases/tag/v0.2.13",
+                "assets": []
+              },
+              {
+                "tag_name": "v0.2.12",
+                "draft": false,
+                "prerelease": false,
+                "html_url": "https://github.com/avn3r90/shopping-list/releases/tag/v0.2.12",
+                "assets": [
+                  {
+                    "name": "shoplist-v0.2.12.apk",
+                    "browser_download_url": "https://github.com/avn3r90/shopping-list/releases/download/v0.2.12/shoplist-v0.2.12.apk"
+                  }
+                ]
+              }
+            ]
+        """.trimIndent()
+
+        val update = GitHubReleaseParser.parseReleasesList(json, "0.2.11")
+        assertNotNull(update)
+        assertEquals("0.2.12", update!!.versionName)
+        assertTrue(update.downloadUrl.endsWith(".apk"))
+    }
 }

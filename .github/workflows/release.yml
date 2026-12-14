@@ -22,8 +22,11 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Accept Android SDK licenses
+        run: |
+          if [ -d "$ANDROID_HOME/cmdline-tools/latest/bin" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          fi
 
       - name: Make gradlew executable
         run: chmod +x gradlew
@@ -39,17 +42,21 @@ jobs:
           SHOPLIST_KEY_ALIAS: ${{ secrets.SHOPLIST_KEY_ALIAS }}
           SHOPLIST_KEY_PASSWORD: ${{ secrets.SHOPLIST_KEY_PASSWORD }}
         run: |
+          mkdir -p dist
+          TAG_NAME="${GITHUB_REF_NAME:-dev}"
           if [ -n "$SHOPLIST_KEYSTORE_BASE64" ]; then
             mkdir -p keystore
             echo "$SHOPLIST_KEYSTORE_BASE64" | base64 -d > keystore/shoplist-release.jks
             ./gradlew assembleRelease
+            cp app/build/outputs/apk/release/*.apk "dist/shoplist-${TAG_NAME}.apk"
           else
             ./gradlew assembleDebug
+            cp app/build/outputs/apk/debug/*.apk "dist/shoplist-${TAG_NAME}-debug.apk"
           fi
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: app/build/outputs/apk/*/*.apk
+          files: dist/*.apk
           generate_release_notes: true

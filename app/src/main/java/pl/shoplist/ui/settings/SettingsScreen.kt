@@ -505,11 +505,12 @@ fun SettingsScreen(
                                 }
                             }
                             UpdateDownloadState.Idle -> {
+                                val isDirectApk = pendingUrl?.lowercase(java.util.Locale.ROOT)?.endsWith(".apk") == true
                                 Button(
                                     onClick = { onDownloadUpdate(pendingVer!!, pendingUrl!!) },
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text("Pobierz i zainstaluj v$pendingVer")
+                                    Text(if (isDirectApk) "Pobierz i zainstaluj v$pendingVer" else "Otwórz v$pendingVer na GitHubie")
                                 }
                             }
                         }

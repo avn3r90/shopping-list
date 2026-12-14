@@ -13,6 +13,8 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.google.gson.JsonElement
+import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -49,16 +51,42 @@ sealed interface UpdateDownloadState {
 }
 
 object GitHubReleaseParser {
+    private const val GITHUB_REASES_LIST_URL =
+        "https://api.github.com/repos/avn3r90/shopping-list/releases?per_page=10"
     private const val GITHUB_RELEASES_LATEST_URL =
         "https://api.github.com/repos/avn3r90/shopping-list/releases/latest"
 
     fun latestReleaseApiUrl(): String = GITHUB_RELEASES_LATEST_URL
+    fun releasesListApiUrl(): String = GITHUB_REASES_LIST_URL
 
     fun parseLatestRelease(
         json: String,
         currentVersion: String
     ): AvailableAppUpdate? {
         val root = runCatching { JsonParser.parseString(json).asJsonObject }.getOrNull() ?: return null
+        return parseReleaseObject(root, currentVersion)
+    }
+
+    fun parseReleasesList(
+        json: String,
+        currentVersion: String
+    ): AvailableAppUpdate? {
+        val arr = runCatching { JsonParser.parseString(json).asJsonArray }.getOrNull() ?: return null
+        val candidates = arr.mapNotNull { el ->
+            if (!el.isJsonObject) null else parseReleaseObject(el.asJsonObject, currentVersion)
+        }
+        if (candidates.isEmpty()) return null
+        val withApk = candidates.filter { it.downloadUrl.lowercase(Locale.ROOT).endsWith(".apk") }
+        val pool = withApk.ifEmpty { candidates }
+        return pool.maxWithOrNull { a, b ->
+            compareVersions(a.versionName, b.versionName)
+        }
+    }
+
+    private fun parseReleaseObject(
+        root: JsonObject,
+        currentVersion: String
+    ): AvailableAppUpdate? {
         if (root.get("draft")?.asBoolean == true || root.get("prerelease")?.asBoolean == true) {
             return null
         }
@@ -91,6 +119,18 @@ object GitHubReleaseParser {
             releasePageUrl = releasePageUrl,
             releaseNotes = notes
         )
+    }
+
+    private fun compareVersions(a: String, b: String): Int {
+        val partsA = parseVersionParts(a)
+        val partsB = parseVersionParts(b)
+        val maxLen = maxOf(partsA.size, partsB.size)
+        for (i in 0 until maxLen) {
+            val va = partsA.getOrElse(i) { 0 }
+            val vb = partsB.getOrElse(i) { 0 }
+            if (va != vb) return va.compareTo(vb)
+        }
+        return 0
     }
 
     fun normalizeVersion(raw: String): String {
@@ -184,7 +224,7 @@ class AppUpdateChecker(
         }
 
         val req = Request.Builder()
-            .url(GitHubReleaseParser.latestReleaseApiUrl())
+            .url(GitHubReleaseParser.releasesListApiUrl())
             .header("Accept", "application/vnd.github+json")
             .header("User-Agent", "ShopListAndroid/${BuildConfig.VERSION_NAME}")
             .build()
@@ -203,7 +243,8 @@ class AppUpdateChecker(
         val now = System.currentTimeMillis()
         sessionPreferences.recordUpdateCheckTimestamp(now)
 
-        val update = GitHubReleaseParser.parseLatestRelease(body, currentVersion)
+        val update = GitHubReleaseParser.parseReleasesList(body, currentVersion)
+            ?: GitHubReleaseParser.parseLatestRelease(body, currentVersion)
         if (update == null) {
             sessionPreferences.clearAvailableUpdate()
             return@withContext UpdateCheckResult.UpToDate

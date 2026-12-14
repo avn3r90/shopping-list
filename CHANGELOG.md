@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.2.14
+- Naprawiono wbudowany in-app updater (wybiera najnowsze wydanie posiadające załącznik `.apk` zamiast odsyłać do przeglądarki przy pustych release'ach oraz poprawiono workflow `.github/workflows/release.yml` pod `ubuntu-latest`).
+
 ## v0.2.13
 - Poprawiono efekt zaznaczenia (ripple) przy dotknięciu i długim przytrzymaniu pozycji, aby obejmował cały kafelek produktu zamiast samej kolumny tekstu.
 - Wzmocniono parser `jadlonomia.com` tak, aby zbierał wszystkie kolejne akapity i listy po nagłówku „Przygotowanie”.
