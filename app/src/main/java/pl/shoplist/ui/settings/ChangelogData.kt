@@ -8,6 +8,11 @@ data class ChangelogEntry(
 object AppChangelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            version = "v0.2.15",
+            notes = "• Naprawiono błąd czyszczenia produktów przy zmianie nazwy listy (również prywatnej).\n" +
+                "• Dodano szybkie filtrowanie produktów według osoby, która je dodała (Wszyscy, Inni, wybrany domownik, Moje) oraz sortowanie „Wg osoby”."
+        ),
+        ChangelogEntry(
             version = "v0.2.14",
             notes = "• Poprawka wbudowanego aktualizatora (wybór najnowszego wydania z plikiem APK i poprawiony workflow budowania na GitHub Actions)."
         ),

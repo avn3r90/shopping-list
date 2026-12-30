@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.15
+- Naprawiono błąd czyszczenia produktów podczas zmiany nazwy lub przypinania listy (zastąpienie `REPLACE` przez `@Upsert` w `ShoppingListDao`, aby nie wywoływać `ON DELETE CASCADE`, oraz priorytetowe wysyłanie `list_upsert` przed `item_upsert` w `OutboxDao`).
+- Dodano pasek szybkiego filtrowania produktów według autora (`Wszyscy`, `Inni`, poszczególni domownicy, `Moje`) oraz sortowanie `Wg osoby`, a także filtrowanie po kliknięciu awatara przy produkcie.
+
 ## v0.2.14
 - Naprawiono wbudowany in-app updater (wybiera najnowsze wydanie posiadające załącznik `.apk` zamiast odsyłać do przeglądarki przy pustych release'ach oraz poprawiono workflow `.github/workflows/release.yml` pod `ubuntu-latest`).
 

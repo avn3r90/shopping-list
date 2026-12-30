@@ -40,6 +40,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CleaningServices
@@ -47,8 +48,11 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -112,6 +116,9 @@ import pl.shoplist.data.local.AppMode
 import pl.shoplist.data.repository.QuickAddParser
 import pl.shoplist.data.sync.SyncStatus
 import pl.shoplist.data.sync.WsConnectionState
+import pl.shoplist.domain.model.AuthorFilter
+import pl.shoplist.domain.model.AuthorSummary
+import pl.shoplist.domain.model.ItemSortMode
 import pl.shoplist.domain.model.ShoppingItem
 import pl.shoplist.domain.model.ShoppingListSummary
 import pl.shoplist.notifications.SoundPlayer
@@ -352,6 +359,23 @@ fun ShoppingListsScreen(
                 onAddListClick = { showCreateListDialog = true }
             )
 
+            if (state.selectedList != null &&
+                (state.otherAuthors.isNotEmpty() ||
+                    state.authorFilter != AuthorFilter.All ||
+                    state.itemSortMode != ItemSortMode.DEFAULT)
+            ) {
+                AuthorFilterAndSortRow(
+                    otherAuthors = state.otherAuthors,
+                    mineCount = state.mineItemsCount,
+                    totalCount = state.totalItemsCount,
+                    currentUserId = state.session.userId,
+                    activeFilter = state.authorFilter,
+                    sortMode = state.itemSortMode,
+                    onSelectFilter = viewModel::setAuthorFilter,
+                    onToggleSortByAuthor = viewModel::toggleSortByAuthor
+                )
+            }
+
             AnimatedVisibility(
                 visible = bulkImportMessage != null,
                 enter = expandVertically() + fadeIn(),
@@ -424,16 +448,16 @@ fun ShoppingListsScreen(
                 }
 
                 if (unchecked.isEmpty() && checked.isEmpty()) {
-                    EmptyItemsPlaceholder()
+                    if (state.totalItemsCount > 0 && state.authorFilter != AuthorFilter.All) {
+                        EmptyFilteredItemsPlaceholder(onResetFilter = viewModel::resetAuthorFilter)
+                    } else {
+                        EmptyItemsPlaceholder()
+                    }
                 } else {
                     val listState = rememberLazyListState()
                     var pendingScrollRestore by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-                    val otherAuthorIds = remember(unchecked, checked, state.session.userId) {
-                        (unchecked + checked)
-                            .map { it.updatedByUserId }
-                            .filter { it != state.session.userId }
-                            .distinct()
-                            .sorted()
+                    val otherAuthorIds = remember(state.otherAuthors) {
+                        state.otherAuthors.map { it.userId }.sorted()
                     }
 
                     LaunchedEffect(unchecked.size, checked.size) {
@@ -474,7 +498,8 @@ fun ShoppingListsScreen(
                                 },
                                 onEdit = { editingItem = item },
                                 onLongClick = { movingItem = item },
-                                onDelete = { viewModel.deleteItem(item) }
+                                onDelete = { viewModel.deleteItem(item) },
+                                onAuthorClick = { viewModel.toggleAuthorFilter(item.updatedByUserId) }
                             )
                         }
 
@@ -515,7 +540,8 @@ fun ShoppingListsScreen(
                                             },
                                             onEdit = { editingItem = item },
                                             onLongClick = { movingItem = item },
-                                            onDelete = { viewModel.deleteItem(item) }
+                                            onDelete = { viewModel.deleteItem(item) },
+                                            onAuthorClick = { viewModel.toggleAuthorFilter(item.updatedByUserId) }
                                         )
                                     }
                                 }
@@ -757,6 +783,149 @@ private fun ListSelectorRow(
 }
 
 @Composable
+private fun AuthorFilterAndSortRow(
+    otherAuthors: List<AuthorSummary>,
+    mineCount: Int,
+    totalCount: Int,
+    currentUserId: String,
+    activeFilter: AuthorFilter,
+    sortMode: ItemSortMode,
+    onSelectFilter: (AuthorFilter) -> Unit,
+    onToggleSortByAuthor: () -> Unit
+) {
+    val otherAuthorIds = remember(otherAuthors) { otherAuthors.map { it.userId }.sorted() }
+    val othersTotalCount = remember(otherAuthors) { otherAuthors.sumOf { it.totalCount } }
+    val isLightBg = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val primaryColor = MaterialTheme.colorScheme.primary
+
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        item(key = "sort_by_author") {
+            FilterChip(
+                selected = sortMode == ItemSortMode.BY_AUTHOR,
+                onClick = onToggleSortByAuthor,
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Sort,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                },
+                label = {
+                    Text(
+                        text = "Wg osoby",
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            )
+        }
+
+        item(key = "filter_all") {
+            FilterChip(
+                selected = activeFilter == AuthorFilter.All,
+                onClick = { onSelectFilter(AuthorFilter.All) },
+                label = {
+                    Text(
+                        text = "Wszyscy ($totalCount)",
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            )
+        }
+
+        if (otherAuthors.size >= 2) {
+            item(key = "filter_others") {
+                FilterChip(
+                    selected = activeFilter == AuthorFilter.Others,
+                    onClick = { onSelectFilter(AuthorFilter.Others) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Group,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = "Inni ($othersTotalCount)",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                )
+            }
+        }
+
+        items(otherAuthors, key = { "author_${it.userId}" }) { author ->
+            val avatarColor = authorNickColor(
+                authorId = author.userId,
+                currentUserId = currentUserId,
+                primaryColor = primaryColor,
+                isLightBackground = isLightBg,
+                otherAuthorIds = otherAuthorIds
+            )
+            val initial = author.displayName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+            FilterChip(
+                selected = activeFilter == AuthorFilter.ByAuthor(author.userId),
+                onClick = { onSelectFilter(AuthorFilter.ByAuthor(author.userId)) },
+                leadingIcon = {
+                    Box(
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .background(avatarColor),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = initial,
+                            color = contrastingOnColor(avatarColor),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp
+                            ),
+                            maxLines = 1
+                        )
+                    }
+                },
+                label = {
+                    Text(
+                        text = "${author.displayName} (${author.totalCount})",
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            )
+        }
+
+        if (mineCount > 0) {
+            item(key = "filter_mine") {
+                FilterChip(
+                    selected = activeFilter == AuthorFilter.Mine,
+                    onClick = { onSelectFilter(AuthorFilter.Mine) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Person,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = "Moje ($mineCount)",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun ListSelectorChip(
     list: ShoppingListSummary,
     selected: Boolean,
@@ -834,7 +1003,8 @@ private fun ShoppingItemCard(
     onToggle: () -> Unit,
     onEdit: () -> Unit,
     onLongClick: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onAuthorClick: () -> Unit
 ) {
     val currentOnToggle by rememberUpdatedState(onToggle)
     val currentOnDelete by rememberUpdatedState(onDelete)
@@ -1083,7 +1253,6 @@ private fun ShoppingItemCard(
             }
 
             val otherAuthorNick = if (
-                isServerMode &&
                 item.updatedByUserId != currentUserId &&
                 !item.authorName.isNullOrBlank()
             ) {
@@ -1108,7 +1277,8 @@ private fun ShoppingItemCard(
                     modifier = Modifier
                         .size(30.dp)
                         .clip(CircleShape)
-                        .background(avatarColor),
+                        .background(avatarColor)
+                        .clickable(enabled = !isDeleting, onClick = onAuthorClick),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -1287,6 +1457,33 @@ private fun EmptyListsPlaceholder(onCreateListClick: () -> Unit) {
         Spacer(modifier = Modifier.height(20.dp))
         Button(onClick = onCreateListClick) {
             Text("Utwórz listę")
+        }
+    }
+}
+
+@Composable
+private fun EmptyFilteredItemsPlaceholder(onResetFilter: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            imageVector = Icons.Default.FilterList,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+            modifier = Modifier.size(48.dp)
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = "Brak produktów dla wybranego filtra",
+            style = MaterialTheme.typography.titleMedium
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Button(onClick = onResetFilter) {
+            Text("Pokaż wszystkie")
         }
     }
 }

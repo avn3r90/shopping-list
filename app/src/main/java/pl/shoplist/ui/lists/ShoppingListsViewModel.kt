@@ -30,9 +30,15 @@ import pl.shoplist.data.sync.SyncScheduler
 import pl.shoplist.data.sync.SyncStatus
 import pl.shoplist.data.sync.WebSocketSyncManager
 import pl.shoplist.data.sync.WsConnectionState
+import pl.shoplist.domain.model.AuthorFilter
+import pl.shoplist.domain.model.AuthorSummary
+import pl.shoplist.domain.model.ItemSortMode
+import pl.shoplist.domain.model.Member
 import pl.shoplist.domain.model.ShoppingItem
 import pl.shoplist.domain.model.ShoppingListSummary
+import pl.shoplist.domain.model.filterAndSortItems
 import pl.shoplist.domain.model.sortedCompletedLast
+import pl.shoplist.domain.model.summarizeOtherAuthors
 import pl.shoplist.notifications.FcmTokenManager
 import pl.shoplist.notifications.NotificationHelper
 import pl.shoplist.notifications.NotificationMode
@@ -43,6 +49,11 @@ data class ShoppingListsUiState(
     val selectedListId: String? = null,
     val uncheckedItems: List<ShoppingItem> = emptyList(),
     val checkedItems: List<ShoppingItem> = emptyList(),
+    val totalItemsCount: Int = 0,
+    val mineItemsCount: Int = 0,
+    val otherAuthors: List<AuthorSummary> = emptyList(),
+    val authorFilter: AuthorFilter = AuthorFilter.All,
+    val itemSortMode: ItemSortMode = ItemSortMode.DEFAULT,
     val pendingMutationsCount: Int = 0,
     val session: SessionConfig = SessionConfig(),
     val syncStatus: SyncStatus = SyncStatus.Idle,
@@ -75,6 +86,8 @@ class ShoppingListsViewModel(
 ) : ViewModel() {
 
     private val selectedListIdFlow = MutableStateFlow(sessionPreferences.state.value.activeListId)
+    private val authorFilterFlow = MutableStateFlow<AuthorFilter>(AuthorFilter.All)
+    private val itemSortModeFlow = MutableStateFlow(ItemSortMode.DEFAULT)
     private val _events = MutableSharedFlow<ShoppingUiEvent>(extraBufferCapacity = 8)
     val events = _events.asSharedFlow()
 
@@ -111,6 +124,14 @@ class ShoppingListsViewModel(
         Triple(status, wsState, syncEntity)
     }
 
+    private val authorMetaFlow = combine(
+        repository.observeMembers(),
+        authorFilterFlow,
+        itemSortModeFlow
+    ) { members, filter, sortMode ->
+        Triple(members, filter, sortMode)
+    }
+
     val uiState: StateFlow<ShoppingListsUiState> = combine(
         listsFlow,
         resolvedSelectedIdFlow,
@@ -118,7 +139,8 @@ class ShoppingListsViewModel(
         repository.observePendingMutationCount(),
         sessionPreferences.state,
         syncMetaFlow,
-        repository.observeFrequentItemNames()
+        repository.observeFrequentItemNames(),
+        authorMetaFlow
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         val lists = values[0] as List<ShoppingListSummary>
@@ -131,12 +153,38 @@ class ShoppingListsViewModel(
         val syncMeta = values[5] as Triple<SyncStatus, WsConnectionState, pl.shoplist.data.local.entity.SyncStateEntity?>
         @Suppress("UNCHECKED_CAST")
         val frequentNames = values[6] as List<String>
+        @Suppress("UNCHECKED_CAST")
+        val authorMeta = values[7] as Triple<List<Member>, AuthorFilter, ItemSortMode>
+        val members = authorMeta.first
+        val requestedFilter = authorMeta.second
+        val sortMode = authorMeta.third
+        val otherAuthors = summarizeOtherAuthors(items, session.userId, members)
+        val mineCount = items.count { it.updatedByUserId == session.userId }
+        val effectiveFilter = when (requestedFilter) {
+            is AuthorFilter.ByAuthor -> {
+                if (otherAuthors.any { it.userId == requestedFilter.userId }) requestedFilter else AuthorFilter.All
+            }
+            AuthorFilter.Others -> if (otherAuthors.isNotEmpty()) AuthorFilter.Others else AuthorFilter.All
+            else -> requestedFilter
+        }
+        val visibleItems = filterAndSortItems(
+            items = items,
+            filter = effectiveFilter,
+            sortMode = sortMode,
+            currentUserId = session.userId,
+            members = members
+        )
 
         ShoppingListsUiState(
             lists = lists,
             selectedListId = selectedId,
-            uncheckedItems = items.filter { !it.checked },
-            checkedItems = items.filter { it.checked },
+            uncheckedItems = visibleItems.filter { !it.checked },
+            checkedItems = visibleItems.filter { it.checked },
+            totalItemsCount = items.size,
+            mineItemsCount = mineCount,
+            otherAuthors = otherAuthors,
+            authorFilter = effectiveFilter,
+            itemSortMode = sortMode,
             pendingMutationsCount = pendingCount,
             session = session,
             syncStatus = syncMeta.first,
@@ -271,8 +319,40 @@ class ShoppingListsViewModel(
     }
 
     fun selectList(listId: String) {
+        if (selectedListIdFlow.value != listId) {
+            authorFilterFlow.value = AuthorFilter.All
+        }
         selectedListIdFlow.value = listId
         sessionPreferences.setActiveListId(listId)
+    }
+
+    fun setAuthorFilter(filter: AuthorFilter) {
+        authorFilterFlow.value = if (authorFilterFlow.value == filter) {
+            AuthorFilter.All
+        } else {
+            filter
+        }
+    }
+
+    fun toggleAuthorFilter(userId: String) {
+        val target = if (userId == sessionPreferences.state.value.userId) {
+            AuthorFilter.Mine
+        } else {
+            AuthorFilter.ByAuthor(userId)
+        }
+        setAuthorFilter(target)
+    }
+
+    fun resetAuthorFilter() {
+        authorFilterFlow.value = AuthorFilter.All
+    }
+
+    fun toggleSortByAuthor() {
+        itemSortModeFlow.value = if (itemSortModeFlow.value == ItemSortMode.BY_AUTHOR) {
+            ItemSortMode.DEFAULT
+        } else {
+            ItemSortMode.BY_AUTHOR
+        }
     }
 
     fun createList(name: String, isPrivate: Boolean = false) {

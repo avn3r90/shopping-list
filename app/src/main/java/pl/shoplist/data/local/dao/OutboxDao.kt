@@ -12,7 +12,21 @@ interface OutboxDao {
     @Query("SELECT COUNT(*) FROM outbox_mutations")
     fun observePendingCount(): Flow<Int>
 
-    @Query("SELECT * FROM outbox_mutations ORDER BY created_at ASC LIMIT :limit")
+    @Query(
+        """
+        SELECT * FROM outbox_mutations
+        ORDER BY
+            CASE type
+                WHEN 'list_upsert' THEN 0
+                WHEN 'item_upsert' THEN 1
+                WHEN 'item_delete' THEN 2
+                WHEN 'list_delete' THEN 3
+                ELSE 4
+            END ASC,
+            created_at ASC
+        LIMIT :limit
+        """
+    )
     suspend fun getBatch(limit: Int = 100): List<OutboxMutationEntity>
 
     @Query("SELECT * FROM outbox_mutations WHERE entity_id = :entityId ORDER BY created_at ASC")

@@ -2,9 +2,8 @@ package pl.shoplist.data.local.dao
 
 import androidx.room.ColumnInfo
 import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 import pl.shoplist.data.local.entity.ShoppingListEntity
 
@@ -56,10 +55,12 @@ interface ShoppingListDao {
     @Query("SELECT COALESCE(MAX(sort_order), -1) FROM shopping_lists WHERE deleted = 0")
     suspend fun getMaxSortOrder(): Int
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // Use @Upsert (INSERT + UPDATE on conflict) instead of REPLACE, because REPLACE deletes
+    // the row in SQLite and triggers ON DELETE CASCADE on shopping_items.
+    @Upsert
     suspend fun upsert(list: ShoppingListEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertAll(lists: List<ShoppingListEntity>)
 
     @Query("DELETE FROM shopping_lists")
