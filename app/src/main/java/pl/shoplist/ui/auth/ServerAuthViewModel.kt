@@ -67,10 +67,18 @@ class ServerAuthViewModel(
         }
     }
 
-    fun setInviteTokenFromDeepLink(token: String) {
-        val extracted = InviteLinkParser.extractToken(token)
-        if (extracted.isNotBlank()) {
-            _uiState.update { it.copy(inviteInput = extracted, errorMessage = null) }
+    fun setInviteTokenFromDeepLink(rawInvite: String) {
+        val parsed = InviteLinkParser.parse(rawInvite)
+        if (parsed.token.isNotBlank()) {
+            _uiState.update {
+                it.copy(
+                    serverUrl = parsed.serverUrl ?: it.serverUrl,
+                    inviteInput = parsed.token,
+                    healthCheckMessage = null,
+                    healthCheckSuccess = false,
+                    errorMessage = null
+                )
+            }
         }
     }
 
@@ -86,7 +94,14 @@ class ServerAuthViewModel(
     }
 
     fun onInviteInputChange(value: String) {
-        _uiState.update { it.copy(inviteInput = value, errorMessage = null) }
+        val parsed = InviteLinkParser.parse(value)
+        _uiState.update {
+            it.copy(
+                serverUrl = parsed.serverUrl ?: it.serverUrl,
+                inviteInput = value,
+                errorMessage = null
+            )
+        }
     }
 
     fun onDisplayNameChange(value: String) {

@@ -8,6 +8,12 @@ data class ChangelogEntry(
 object AppChangelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            version = "v0.2.16",
+            notes = "• Klikalne linki zaproszeń z opcjonalnym zaszyciem adresu serwera oraz przycisk szybkiego udostępniania.\n" +
+                "• Podpowiedź i przejście do ustawień obsługi łączy w Androidzie przy trybie własnego serwera.\n" +
+                "• Usunięto przycisk „Wszyscy” z paska filtrowania — odklikanie aktywnego filtra pokazuje wszystkie pozycje."
+        ),
+        ChangelogEntry(
             version = "v0.2.15",
             notes = "• Naprawiono błąd czyszczenia produktów przy zmianie nazwy listy (również prywatnej).\n" +
                 "• Dodano szybkie filtrowanie produktów według osoby, która je dodała (Wszyscy, Inni, wybrany domownik, Moje) oraz sortowanie „Wg osoby”."

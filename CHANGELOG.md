@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.16
+- Obsługa klikalnych linków zaproszeń (`https://<serwer>/invite?token=...`, `http://.../invite?token=...`, `shoplist://invite?...`) oraz zaszywanie adresu serwera w zaproszeniu (opcja w oknie tworzenia zaproszenia + przycisk „Wyślij”).
+- Prowadzenie użytkownika do ustawień Androida („Otwieraj obsługiwane linki”) podczas konfiguracji własnej instancji serwera (self-hosted) oraz skrót w Ustawieniach.
+- Usunięto przycisk „Wszyscy” z paska filtrowania autorów — ponowne dotknięcie aktywnego filtra przywraca widok wszystkich produktów.
+
 ## v0.2.15
 - Naprawiono błąd czyszczenia produktów podczas zmiany nazwy lub przypinania listy (zastąpienie `REPLACE` przez `@Upsert` w `ShoppingListDao`, aby nie wywoływać `ON DELETE CASCADE`, oraz priorytetowe wysyłanie `list_upsert` przed `item_upsert` w `OutboxDao`).
 - Dodano pasek szybkiego filtrowania produktów według autora (`Wszyscy`, `Inni`, poszczególni domownicy, `Moje`) oraz sortowanie `Wg osoby`, a także filtrowanie po kliknięciu awatara przy produkcie.

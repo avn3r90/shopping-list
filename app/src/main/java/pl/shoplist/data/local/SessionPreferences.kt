@@ -44,7 +44,8 @@ data class SessionConfig(
     val lastNotifiedUpdateVersion: String? = null,
     val lastUpdateCheckAtMillis: Long = 0L,
     val smartStoreSortEnabled: Boolean = true,
-    val enabledRecipeSites: Set<RecipeSite> = RecipeSite.entries.toSet()
+    val enabledRecipeSites: Set<RecipeSite> = RecipeSite.entries.toSet(),
+    val linkHandlingPromptDismissed: Boolean = false
 ) {
     val isAuthenticated: Boolean
         get() = appMode == AppMode.SERVER && !deviceToken.isNullOrBlank() && !tokenRevoked
@@ -135,7 +136,8 @@ class SessionPreferences(context: Context) {
             lastNotifiedUpdateVersion = prefs.getString(KEY_LAST_NOTIFIED_UPDATE_VERSION, null),
             lastUpdateCheckAtMillis = prefs.getLong(KEY_LAST_UPDATE_CHECK_AT_MILLIS, 0L),
             smartStoreSortEnabled = prefs.getBoolean(KEY_SMART_STORE_SORT_ENABLED, true),
-            enabledRecipeSites = parseEnabledRecipeSites(prefs.getString(KEY_ENABLED_RECIPE_SITES, null))
+            enabledRecipeSites = parseEnabledRecipeSites(prefs.getString(KEY_ENABLED_RECIPE_SITES, null)),
+            linkHandlingPromptDismissed = prefs.getBoolean(KEY_LINK_HANDLING_PROMPT_DISMISSED, false)
         )
     }
 
@@ -341,6 +343,11 @@ class SessionPreferences(context: Context) {
         _state.value = load()
     }
 
+    fun setLinkHandlingPromptDismissed(dismissed: Boolean) {
+        prefs.edit().putBoolean(KEY_LINK_HANDLING_PROMPT_DISMISSED, dismissed).apply()
+        _state.value = _state.value.copy(linkHandlingPromptDismissed = dismissed)
+    }
+
     fun clearAuthAndSelectMode(mode: AppMode) {
         prefs.edit()
             .putString(KEY_APP_MODE, mode.name)
@@ -387,6 +394,7 @@ class SessionPreferences(context: Context) {
         private const val KEY_LAST_UPDATE_CHECK_AT_MILLIS = "last_update_check_at_millis"
         private const val KEY_SMART_STORE_SORT_ENABLED = "smart_store_sort_enabled"
         private const val KEY_ENABLED_RECIPE_SITES = "enabled_recipe_sites"
+        private const val KEY_LINK_HANDLING_PROMPT_DISMISSED = "link_handling_prompt_dismissed"
 
         fun normalizeServerUrl(raw: String): String {
             val trimmed = raw.trim().trimEnd('/')

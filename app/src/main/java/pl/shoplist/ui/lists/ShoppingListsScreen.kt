@@ -367,7 +367,6 @@ fun ShoppingListsScreen(
                 AuthorFilterAndSortRow(
                     otherAuthors = state.otherAuthors,
                     mineCount = state.mineItemsCount,
-                    totalCount = state.totalItemsCount,
                     currentUserId = state.session.userId,
                     activeFilter = state.authorFilter,
                     sortMode = state.itemSortMode,
@@ -786,7 +785,6 @@ private fun ListSelectorRow(
 private fun AuthorFilterAndSortRow(
     otherAuthors: List<AuthorSummary>,
     mineCount: Int,
-    totalCount: Int,
     currentUserId: String,
     activeFilter: AuthorFilter,
     sortMode: ItemSortMode,
@@ -818,19 +816,6 @@ private fun AuthorFilterAndSortRow(
                 label = {
                     Text(
                         text = "Wg osoby",
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
-            )
-        }
-
-        item(key = "filter_all") {
-            FilterChip(
-                selected = activeFilter == AuthorFilter.All,
-                onClick = { onSelectFilter(AuthorFilter.All) },
-                label = {
-                    Text(
-                        text = "Wszyscy ($totalCount)",
                         style = MaterialTheme.typography.labelLarge
                     )
                 }

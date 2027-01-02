@@ -1,5 +1,7 @@
 package pl.shoplist.ui.settings
 
+import android.content.Intent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,11 +27,13 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Route
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -55,12 +59,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import kotlin.math.roundToInt
 import pl.shoplist.BuildConfig
+import pl.shoplist.core.InviteLinkParser
+import pl.shoplist.core.LinkHandlingHelper
 import pl.shoplist.data.local.AppMode
 import pl.shoplist.data.local.SessionConfig
 import pl.shoplist.data.recipes.RecipeSite
@@ -110,7 +120,21 @@ fun SettingsScreen(
     onToggleRecipeSite: (RecipeSite, Boolean) -> Unit = { _, _ -> }
 ) {
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     var showChangelog by remember { mutableStateOf(false) }
+    var linkHandlingEnabled by remember {
+        mutableStateOf(LinkHandlingHelper.isLinkHandlingEnabled(context))
+    }
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                linkHandlingEnabled = LinkHandlingHelper.isLinkHandlingEnabled(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -213,6 +237,26 @@ fun SettingsScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Utwórz zaproszenie dla domownika")
+                        }
+                        if (LinkHandlingHelper.requiresManualLinkHandlingSetup()) {
+                            OutlinedButton(
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(
+                                            LinkHandlingHelper.createOpenByDefaultSettingsIntent(context)
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    if (linkHandlingEnabled) {
+                                        "Obsługa linków zaproszeń: Włączona"
+                                    } else {
+                                        "Włącz obsługę linków zaproszeń"
+                                    }
+                                )
+                            }
                         }
                         OutlinedButton(
                             onClick = onConnectServer,
@@ -703,39 +747,94 @@ fun SettingsScreen(
     }
 
     createdInvite?.let { invite ->
+        var embedServer by remember(invite.inviteToken) { mutableStateOf(true) }
+        val serverUrl = state.session.serverUrl
+        val exportedToken = remember(invite.inviteToken, serverUrl, embedServer) {
+            if (embedServer) {
+                InviteLinkParser.encodeTokenWithServer(invite.inviteToken, serverUrl)
+            } else {
+                invite.inviteToken
+            }
+        }
+        val clickableInviteUrl = remember(invite.inviteToken, serverUrl, embedServer) {
+            if (embedServer) {
+                InviteLinkParser.buildClickableInviteUrl(invite.inviteToken, serverUrl)
+                    ?: InviteLinkParser.buildInviteUri(invite.inviteToken, serverUrl)
+            } else {
+                invite.inviteUri
+            }
+        }
+
         AlertDialog(
             onDismissRequest = onDismissInviteDialog,
             title = { Text("Zaproszenie utworzone") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Przekaż token lub link zaproszenia kolejnemu domownikowi (jednorazowe użycie, ważne 24h):",
+                        text = "Przekaż link lub token zaproszenia kolejnemu domownikowi (jednorazowe użycie, ważne 24h):",
                         style = MaterialTheme.typography.bodyMedium
                     )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { embedServer = !embedServer },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = embedServer,
+                            onCheckedChange = { embedServer = it }
+                        )
+                        Column {
+                            Text(
+                                text = "Zaszyj adres serwera w zaproszeniu",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Text(
+                                text = "Druga osoba nie musi wpisywać adresu ręcznie",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         shape = RoundedCornerShape(10.dp)
                     ) {
                         Text(
-                            text = invite.inviteToken,
+                            text = clickableInviteUrl,
                             style = MaterialTheme.typography.labelMedium,
                             modifier = Modifier.padding(10.dp)
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
-                            onClick = { clipboard.setText(AnnotatedString(invite.inviteToken)) }
+                            onClick = { clipboard.setText(AnnotatedString(exportedToken)) }
                         ) {
                             Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Token")
                         }
                         OutlinedButton(
-                            onClick = { clipboard.setText(AnnotatedString(invite.inviteUri)) }
+                            onClick = { clipboard.setText(AnnotatedString(clickableInviteUrl)) }
                         ) {
                             Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Link URI")
+                            Text("Link")
+                        }
+                        Button(
+                            onClick = {
+                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, clickableInviteUrl)
+                                }
+                                runCatching {
+                                    context.startActivity(Intent.createChooser(shareIntent, "Wyślij zaproszenie"))
+                                }
+                            }
+                        ) {
+                            Icon(Icons.Default.Share, null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Wyślij")
                         }
                     }
                 }

@@ -78,7 +78,7 @@ fun ServerAuthScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                text = "Podaj adres swojego serwera oraz jednorazowy token zaproszenia (lub link shoplist://invite?token=...).",
+                text = "Podaj adres swojego serwera oraz jednorazowy token zaproszenia (lub klikalny link z zaszytym adresem serwera).",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -155,7 +155,7 @@ fun ServerAuthScreen(
                 value = state.inviteInput,
                 onValueChange = viewModel::onInviteInputChange,
                 label = { Text("Token zaproszenia lub link") },
-                placeholder = { Text("inv_live_... albo shoplist://invite?token=...") },
+                placeholder = { Text("inv_live_..., shoplist-token:... albo link") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )

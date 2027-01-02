@@ -19,18 +19,24 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import pl.shoplist.core.InviteLinkParser
+import pl.shoplist.core.LinkHandlingHelper
 import pl.shoplist.data.local.AppMode
 import pl.shoplist.data.recipes.RecipeUrlValidator
 import pl.shoplist.data.update.GitHubReleaseParser
@@ -395,9 +401,60 @@ class MainActivity : ComponentActivity() {
                                 }
                             )
                         } else {
+                            val lifecycleOwner = LocalLifecycleOwner.current
+                            var linkHandlingEnabled by remember {
+                                mutableStateOf(LinkHandlingHelper.isLinkHandlingEnabled(this@MainActivity))
+                            }
+                            DisposableEffect(lifecycleOwner) {
+                                val observer = LifecycleEventObserver { _, event ->
+                                    if (event == Lifecycle.Event.ON_RESUME) {
+                                        linkHandlingEnabled = LinkHandlingHelper.isLinkHandlingEnabled(this@MainActivity)
+                                    }
+                                }
+                                lifecycleOwner.lifecycle.addObserver(observer)
+                                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                            }
+
+                            val shouldPromptLinkHandling = session.appMode == AppMode.SERVER &&
+                                LinkHandlingHelper.requiresManualLinkHandlingSetup() &&
+                                !linkHandlingEnabled &&
+                                !session.linkHandlingPromptDismissed
+
                             val pendingVersion = session.availableUpdateVersion
                             val pendingUrl = session.availableUpdateUrl
-                            if (!pendingVersion.isNullOrBlank() &&
+                            if (shouldPromptLinkHandling) {
+                                AlertDialog(
+                                    onDismissRequest = {},
+                                    title = { Text("Włącz obsługę linków zaproszeń") },
+                                    text = {
+                                        Text(
+                                            "Korzystasz z własnego serwera (self-hosted). Aby klikalne linki zaproszeń otwierały się bezpośrednio w aplikacji, przejdź do ustawień i włącz „Otwieraj obsługiwane linki”."
+                                        )
+                                    },
+                                    confirmButton = {
+                                        TextButton(
+                                            onClick = {
+                                                runCatching {
+                                                    startActivity(
+                                                        LinkHandlingHelper.createOpenByDefaultSettingsIntent(this@MainActivity)
+                                                    )
+                                                }
+                                            }
+                                        ) {
+                                            Text("Otwórz ustawienia")
+                                        }
+                                    },
+                                    dismissButton = {
+                                        TextButton(
+                                            onClick = {
+                                                container.sessionPreferences.setLinkHandlingPromptDismissed(true)
+                                            }
+                                        ) {
+                                            Text("Pomiń")
+                                        }
+                                    }
+                                )
+                            } else if (!pendingVersion.isNullOrBlank() &&
                                 !pendingUrl.isNullOrBlank() &&
                                 GitHubReleaseParser.isNewerVersion(pendingVersion, BuildConfig.VERSION_NAME) &&
                                 pendingVersion != session.dismissedUpdateVersion
@@ -512,12 +569,14 @@ class MainActivity : ComponentActivity() {
         }
 
         val data = intent.data ?: return
-        if (data.scheme == "shoplist" && data.host == "invite") {
-            val token = InviteLinkParser.extractToken(data.toString())
-            if (token.isNotBlank()) {
-                pendingInviteToken = token
-                showServerAuthOverlay = true
-            }
+        val parsed = InviteLinkParser.parse(data.toString())
+        val isInviteUri = (data.scheme == "shoplist" && data.host == "invite") ||
+            ((data.scheme == "http" || data.scheme == "https") &&
+                data.path.orEmpty().startsWith("/invite") &&
+                parsed.token.isNotBlank())
+        if (isInviteUri && parsed.token.isNotBlank()) {
+            pendingInviteToken = data.toString()
+            showServerAuthOverlay = true
         }
     }
 }
