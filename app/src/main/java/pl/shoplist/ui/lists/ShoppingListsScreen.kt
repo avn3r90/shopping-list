@@ -102,6 +102,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -126,6 +128,8 @@ import pl.shoplist.domain.model.ItemSortMode
 import pl.shoplist.domain.model.ShoppingItem
 import pl.shoplist.domain.model.ShoppingListSummary
 import pl.shoplist.notifications.SoundPlayer
+import pl.shoplist.ui.theme.AppTheme
+import pl.shoplist.ui.theme.LocalAppTheme
 import pl.shoplist.ui.theme.authorNickColor
 import pl.shoplist.ui.theme.contrastingOnColor
 import pl.shoplist.ui.theme.warningAccentColor
@@ -473,9 +477,38 @@ fun ShoppingListsScreen(
                         }
                     }
 
+                    val isPaperTheme = LocalAppTheme.current == AppTheme.PAPER
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(
+                                if (isPaperTheme) {
+                                    Modifier.drawBehind {
+                                        val lineSpacing = 32.dp.toPx()
+                                        val lineColor = Color(0xFF93C5FD).copy(alpha = 0.30f)
+                                        var y = lineSpacing
+                                        while (y < size.height) {
+                                            drawLine(
+                                                color = lineColor,
+                                                start = Offset(0f, y),
+                                                end = Offset(size.width, y),
+                                                strokeWidth = 1.dp.toPx()
+                                            )
+                                            y += lineSpacing
+                                        }
+                                        val marginX = 24.dp.toPx()
+                                        drawLine(
+                                            color = Color(0xFFEF4444).copy(alpha = 0.28f),
+                                            start = Offset(marginX, 0f),
+                                            end = Offset(marginX, size.height),
+                                            strokeWidth = 1.2.dp.toPx()
+                                        )
+                                    }
+                                } else {
+                                    Modifier
+                                }
+                            ),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -1193,9 +1226,17 @@ private fun ShoppingItemCard(
                     onLongClick = onLongClick
                 ),
             shape = RoundedCornerShape(14.dp),
-            border = if (glowAlpha.value > 0.02f) {
-                BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = glowAlpha.value))
-            } else null,
+            border = when {
+                glowAlpha.value > 0.02f -> BorderStroke(
+                    1.5.dp,
+                    MaterialTheme.colorScheme.primary.copy(alpha = glowAlpha.value)
+                )
+                LocalAppTheme.current == AppTheme.PAPER -> BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
+                )
+                else -> null
+            },
             colors = CardDefaults.cardColors(containerColor = containerColor)
         ) {
         Row(

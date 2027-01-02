@@ -11,15 +11,17 @@ import pl.shoplist.data.local.SessionConfig
 class AppThemeTest {
 
     @Test
-    fun `five themes are available including custom theme`() {
-        assertEquals(5, AppTheme.entries.size)
+    fun `six themes are available including paper and custom theme`() {
+        assertEquals(6, AppTheme.entries.size)
         assertFalse(AppTheme.DARK.isLight)
         assertTrue(AppTheme.LIGHT.isLight)
         assertFalse(AppTheme.AMOLED.isLight)
         assertFalse(AppTheme.HIGH_CONTRAST.isLight)
+        assertTrue(AppTheme.PAPER.isLight)
 
         assertEquals(Color(0xFF000000), AppTheme.AMOLED.previewBackground)
         assertEquals(Color(0xFF000000), AppTheme.HIGH_CONTRAST.previewBackground)
+        assertEquals(Color(0xFFFAF3E0), AppTheme.PAPER.previewBackground)
     }
 
     @Test

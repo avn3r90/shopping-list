@@ -65,6 +65,14 @@ enum class AppTheme(
         previewSurface = Color(0xFF000000),
         previewAccent = Color(0xFFFFE600)
     ),
+    PAPER(
+        label = "Kartka papieru",
+        description = "Kremowy notes w linie z niebieskim atramentem",
+        isLight = true,
+        previewBackground = Color(0xFFFAF3E0),
+        previewSurface = Color(0xFFFFFDF7),
+        previewAccent = Color(0xFF1D4ED8)
+    ),
     CUSTOM(
         label = "Własny",
         description = "Twoja własna paleta kolorów z kreatora",
@@ -188,6 +196,13 @@ fun presetThemeColors(theme: AppTheme): CustomThemeColors = when (theme) {
         primaryArgb = 0xFF1D5FD6L,
         textArgb = 0xFF14171CL,
         secondaryArgb = 0xFF435B78L
+    )
+    AppTheme.PAPER -> CustomThemeColors(
+        backgroundArgb = 0xFFFAF3E0L,
+        surfaceArgb = 0xFFF3EBD3L,
+        primaryArgb = 0xFF1D4ED8L,
+        textArgb = 0xFF1E293BL,
+        secondaryArgb = 0xFF64748BL
     )
     AppTheme.AMOLED -> CustomThemeColors(
         backgroundArgb = 0xFF000000L,
@@ -315,7 +330,7 @@ private val ShopListTypography = Typography(
 fun warningAccentColor(appTheme: AppTheme = LocalAppTheme.current): Color {
     val customColors = LocalCustomThemeColors.current
     return when (appTheme) {
-        AppTheme.LIGHT -> Color(0xFFB45309)
+        AppTheme.LIGHT, AppTheme.PAPER -> Color(0xFFB45309)
         AppTheme.HIGH_CONTRAST -> Color(0xFFFFE600)
         AppTheme.DARK, AppTheme.AMOLED -> Color(0xFFFFC857)
         AppTheme.CUSTOM -> {
@@ -388,6 +403,28 @@ fun authorNickColor(
     return distinctPalette[chosenIdx]
 }
 
+private val PaperPalette: ColorScheme = lightColorScheme(
+    primary = Color(0xFF1D4ED8),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFDBEAFE),
+    onPrimaryContainer = Color(0xFF1E3A8A),
+    secondary = Color(0xFF64748B),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFEDE4CE),
+    onSecondaryContainer = Color(0xFF334155),
+    background = Color(0xFFFAF3E0),
+    onBackground = Color(0xFF1E293B),
+    surface = Color(0xFFFFFDF7),
+    onSurface = Color(0xFF1E293B),
+    surfaceVariant = Color(0xFFF3EBD3),
+    onSurfaceVariant = Color(0xFF57534E),
+    outline = Color(0xFFD6C7A3),
+    error = Color(0xFFDC2626),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFFEE2E2),
+    onErrorContainer = Color(0xFF7F1D1D)
+)
+
 @Composable
 fun ShopListTheme(
     appTheme: AppTheme = AppTheme.DARK,
@@ -400,6 +437,7 @@ fun ShopListTheme(
         AppTheme.LIGHT -> LightPalette
         AppTheme.AMOLED -> AmoledPalette
         AppTheme.HIGH_CONTRAST -> HighContrastPalette
+        AppTheme.PAPER -> PaperPalette
         AppTheme.CUSTOM -> buildCustomColorScheme(customColors)
     }
     val useLightSystemBars = if (appTheme == AppTheme.CUSTOM) {

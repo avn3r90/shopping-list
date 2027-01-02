@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.2.20
+- Dodano nowy motyw „Kartka papieru” stylizowany na kremowy notes w linie z niebieskim atramentem i marginesem.
+
 ## v0.2.19
 - Wyświetlanie w pasku statusu „Na żywo • online: <imiona>” dla domowników aktualnie aktywnych w aplikacji (na podstawie obecności WebSocket / sync serwera).
 

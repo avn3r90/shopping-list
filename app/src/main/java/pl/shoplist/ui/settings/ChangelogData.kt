@@ -8,6 +8,10 @@ data class ChangelogEntry(
 object AppChangelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            version = "v0.2.20",
+            notes = "• Nowy motyw „Kartka papieru” — kremowy notes w linie z niebieskim atramentem i czerwonym marginesem."
+        ),
+        ChangelogEntry(
             version = "v0.2.19",
             notes = "• W pasku statusu przy „Na żywo” pokazywane są imiona domowników aktualnie obecnych w aplikacji."
         ),
