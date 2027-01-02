@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -480,6 +481,7 @@ fun ShoppingListsScreen(
                                 item = item,
                                 isServerMode = state.session.appMode == AppMode.SERVER,
                                 currentUserId = state.session.userId,
+                                currentUserDisplayName = state.session.displayName,
                                 otherAuthorIds = otherAuthorIds,
                                 itemFontSizePt = state.session.itemFontSizePt,
                                 quantityFontSizePt = state.session.quantityFontSizePt,
@@ -522,6 +524,7 @@ fun ShoppingListsScreen(
                                             item = item,
                                             isServerMode = state.session.appMode == AppMode.SERVER,
                                             currentUserId = state.session.userId,
+                                            currentUserDisplayName = state.session.displayName,
                                             otherAuthorIds = otherAuthorIds,
                                             itemFontSizePt = state.session.itemFontSizePt,
                                             quantityFontSizePt = state.session.quantityFontSizePt,
@@ -980,6 +983,7 @@ private fun ShoppingItemCard(
     item: ShoppingItem,
     isServerMode: Boolean,
     currentUserId: String,
+    currentUserDisplayName: String,
     otherAuthorIds: List<String>,
     itemFontSizePt: Int,
     quantityFontSizePt: Int,
@@ -1237,42 +1241,39 @@ private fun ShoppingItemCard(
                 }
             }
 
-            val otherAuthorNick = if (
-                item.updatedByUserId != currentUserId &&
-                !item.authorName.isNullOrBlank()
-            ) {
-                item.authorName
-            } else {
-                null
+            val authorLabel = when {
+                !item.authorName.isNullOrBlank() -> item.authorName.trim()
+                item.updatedByUserId == currentUserId && (isServerMode || otherAuthorIds.isNotEmpty()) ->
+                    currentUserDisplayName.trim().ifEmpty { "Ja" }
+                else -> null
             }
-            if (otherAuthorNick != null) {
+            if (authorLabel != null) {
                 Spacer(modifier = Modifier.width(10.dp))
                 val isLightBg = MaterialTheme.colorScheme.background.luminance() > 0.5f
-                val avatarColor = authorNickColor(
+                val pillColor = authorNickColor(
                     authorId = item.updatedByUserId,
                     currentUserId = currentUserId,
                     primaryColor = MaterialTheme.colorScheme.primary,
                     isLightBackground = isLightBg,
                     otherAuthorIds = otherAuthorIds
                 )
-                val initial = remember(otherAuthorNick) {
-                    otherAuthorNick.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
-                }
-                Box(
+                Surface(
                     modifier = Modifier
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .background(avatarColor)
+                        .widthIn(max = 104.dp)
+                        .clip(RoundedCornerShape(999.dp))
                         .clickable(enabled = !isDeleting, onClick = onAuthorClick),
-                    contentAlignment = Alignment.Center
+                    shape = RoundedCornerShape(999.dp),
+                    color = pillColor
                 ) {
                     Text(
-                        text = initial,
-                        color = contrastingOnColor(avatarColor),
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.Bold
+                        text = authorLabel,
+                        color = contrastingOnColor(pillColor),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.SemiBold
                         ),
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
             }

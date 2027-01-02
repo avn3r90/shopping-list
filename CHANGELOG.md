@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.2.18
+- Zastąpiono kółko z inicjałem czytelną pigułką z imieniem autora przy produktach (wyświetlaną również dla Twoich własnych pozycji w trybie serwera).
+
 ## v0.2.17
 - Zwijane kategorie w Ustawieniach (akordeon z krótkim podsumowaniem w nagłówku) dla większej przejrzystości ekranu.
 - Przeglądanie najnowszych przepisów po kliknięciu wybranego źródła (`AniaGotuje`, `Jadłonomia`, `Kwestia Smaku`, `Rozkoszny`) przy pustym polu wyszukiwania.

@@ -8,6 +8,10 @@ data class ChangelogEntry(
 object AppChangelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            version = "v0.2.18",
+            notes = "• Czytelna pigułka z pełnym imieniem autora przy produktach (również dla Twoich własnych pozycji)."
+        ),
+        ChangelogEntry(
             version = "v0.2.17",
             notes = "• Zwijane kategorie w Ustawieniach — kliknij wybraną sekcję, aby ją rozwinąć.\n" +
                 "• Kliknięcie wybranego serwisu w wyszukiwarce przepisów (np. AniaGotuje) od razu pokazuje najnowsze przepisy."
