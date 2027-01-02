@@ -44,6 +44,11 @@ import pl.shoplist.notifications.NotificationHelper
 import pl.shoplist.notifications.NotificationMode
 import pl.shoplist.notifications.NotificationSound
 
+data class OnlineMember(
+    val userId: String,
+    val displayName: String
+)
+
 data class ShoppingListsUiState(
     val lists: List<ShoppingListSummary> = emptyList(),
     val selectedListId: String? = null,
@@ -52,7 +57,7 @@ data class ShoppingListsUiState(
     val totalItemsCount: Int = 0,
     val mineItemsCount: Int = 0,
     val otherAuthors: List<AuthorSummary> = emptyList(),
-    val onlineOtherNames: List<String> = emptyList(),
+    val onlineOtherMembers: List<OnlineMember> = emptyList(),
     val authorFilter: AuthorFilter = AuthorFilter.All,
     val itemSortMode: ItemSortMode = ItemSortMode.DEFAULT,
     val pendingMutationsCount: Int = 0,
@@ -177,14 +182,19 @@ class ShoppingListsViewModel(
         } else {
             emptySet()
         }
-        val onlineOtherNames = if (session.appMode == AppMode.SERVER && onlineUsers.isNotEmpty()) {
+        val onlineOtherMembers = if (session.appMode == AppMode.SERVER && onlineUsers.isNotEmpty()) {
             val memberNames = members.associate { it.id to it.displayName.trim() }
             onlineUsers
                 .asSequence()
                 .filter { it != session.userId }
-                .map { uid -> memberNames[uid]?.takeIf { it.isNotEmpty() } ?: "Domownik" }
                 .distinct()
-                .sorted()
+                .map { uid ->
+                    OnlineMember(
+                        userId = uid,
+                        displayName = memberNames[uid]?.takeIf { it.isNotEmpty() } ?: "Domownik"
+                    )
+                }
+                .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.displayName })
                 .toList()
         } else {
             emptyList()
@@ -214,7 +224,7 @@ class ShoppingListsViewModel(
             totalItemsCount = items.size,
             mineItemsCount = mineCount,
             otherAuthors = otherAuthors,
-            onlineOtherNames = onlineOtherNames,
+            onlineOtherMembers = onlineOtherMembers,
             authorFilter = effectiveFilter,
             itemSortMode = sortMode,
             pendingMutationsCount = pendingCount,

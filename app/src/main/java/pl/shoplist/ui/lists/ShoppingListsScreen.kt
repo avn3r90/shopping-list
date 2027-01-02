@@ -105,10 +105,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -645,7 +648,17 @@ fun ShoppingListsScreen(
 @Composable
 private fun StatusSubtitleRow(state: ShoppingListsUiState) {
     val warningColor = warningAccentColor()
-    val (dotColor, text) = when {
+    val isLightBg = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val isLiveWithOthers = state.session.appMode == AppMode.SERVER &&
+        state.syncStatus !is SyncStatus.TokenRevoked &&
+        !state.session.tokenRevoked &&
+        state.syncStatus !is SyncStatus.Syncing &&
+        state.pendingMutationsCount == 0 &&
+        state.wsState == WsConnectionState.CONNECTED &&
+        state.onlineOtherMembers.isNotEmpty()
+
+    val (dotColor, plainText) = when {
         state.session.appMode == AppMode.LOCAL_ONLY ->
             MaterialTheme.colorScheme.primary to "Tryb lokalny • dotknij, aby zmienić"
         state.syncStatus is SyncStatus.TokenRevoked || state.session.tokenRevoked ->
@@ -654,14 +667,8 @@ private fun StatusSubtitleRow(state: ShoppingListsUiState) {
             warningColor to "Synchronizowanie..."
         state.pendingMutationsCount > 0 ->
             warningColor to "Do wysłania: ${state.pendingMutationsCount}"
-        state.wsState == WsConnectionState.CONNECTED -> {
-            val suffix = if (state.onlineOtherNames.isNotEmpty()) {
-                " • online: ${state.onlineOtherNames.joinToString(", ")}"
-            } else {
-                ""
-            }
-            MaterialTheme.colorScheme.primary to "Na żywo$suffix"
-        }
+        state.wsState == WsConnectionState.CONNECTED ->
+            MaterialTheme.colorScheme.primary to "Na żywo"
         state.wsState == WsConnectionState.CONNECTING ->
             warningColor to "Łączenie na żywo..."
         state.syncStatus is SyncStatus.Error ->
@@ -680,13 +687,44 @@ private fun StatusSubtitleRow(state: ShoppingListsUiState) {
                 .clip(CircleShape)
                 .background(dotColor)
         )
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        if (isLiveWithOthers) {
+            val allOtherAuthorIds = remember(state.otherAuthors, state.onlineOtherMembers) {
+                (state.otherAuthors.map { it.userId } + state.onlineOtherMembers.map { it.userId })
+                    .distinct()
+                    .sorted()
+            }
+            val annotated = buildAnnotatedString {
+                append("Na żywo • online: ")
+                state.onlineOtherMembers.forEachIndexed { idx, member ->
+                    if (idx > 0) append(", ")
+                    val nickColor = authorNickColor(
+                        authorId = member.userId,
+                        currentUserId = state.session.userId,
+                        primaryColor = primaryColor,
+                        isLightBackground = isLightBg,
+                        otherAuthorIds = allOtherAuthorIds
+                    )
+                    withStyle(SpanStyle(color = nickColor, fontWeight = FontWeight.SemiBold)) {
+                        append(member.displayName)
+                    }
+                }
+            }
+            Text(
+                text = annotated,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        } else {
+            Text(
+                text = plainText,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
