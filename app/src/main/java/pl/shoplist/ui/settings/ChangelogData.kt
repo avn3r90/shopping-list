@@ -8,6 +8,11 @@ data class ChangelogEntry(
 object AppChangelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            version = "v0.2.21",
+            notes = "• Wbudowany skaner kodów QR przy podłączaniu do serwera.\n" +
+                "• Wyświetlanie gotowego kodu QR w oknie tworzenia zaproszenia dla domownika."
+        ),
+        ChangelogEntry(
             version = "v0.2.20",
             notes = "• Nowy motyw „Kartka papieru” — kremowy notes w linie z niebieskim atramentem i czerwonym marginesem."
         ),

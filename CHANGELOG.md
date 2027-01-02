@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.21
+- Dodano wbudowany czytnik kodów QR przy podłączaniu do serwera (`Skanuj kod QR` w polu tokenu/linku).
+- Dodano generowanie kodu QR w oknie „Zaproszenie utworzone”, aby domownik mógł zeskanować zaproszenie bezpośrednio z ekranu.
+
 ## v0.2.20
 - Dodano nowy motyw „Kartka papieru” stylizowany na kremowy notes w linie z niebieskim atramentem i marginesem.
 

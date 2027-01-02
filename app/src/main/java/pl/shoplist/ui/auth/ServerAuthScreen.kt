@@ -1,5 +1,6 @@
 package pl.shoplist.ui.auth
 
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -39,6 +41,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,6 +52,12 @@ fun ServerAuthScreen(
     onConnected: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+    val qrScannerLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
+        val scanned = result.contents?.trim().orEmpty()
+        if (scanned.isNotEmpty()) {
+            viewModel.setInviteTokenFromDeepLink(scanned)
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -156,6 +166,24 @@ fun ServerAuthScreen(
                 onValueChange = viewModel::onInviteInputChange,
                 label = { Text("Token zaproszenia lub link") },
                 placeholder = { Text("inv_live_..., shoplist-token:... albo link") },
+                trailingIcon = {
+                    IconButton(
+                        onClick = {
+                            val options = ScanOptions().apply {
+                                setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                                setPrompt("Zeskanuj kod QR zaproszenia")
+                                setBeepEnabled(false)
+                                setOrientationLocked(false)
+                            }
+                            qrScannerLauncher.launch(options)
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.QrCodeScanner,
+                            contentDescription = "Skanuj kod QR"
+                        )
+                    }
+                },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )

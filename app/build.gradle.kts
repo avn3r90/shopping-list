@@ -29,8 +29,8 @@ android {
         applicationId = "pl.shoplist"
         minSdk = 26
         targetSdk = 34
-        versionCode = 42
-        versionName = "0.2.20"
+        versionCode = 43
+        versionName = "0.2.21"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -127,6 +127,9 @@ dependencies {
 
     // HTML parsing (local recipe search & preview)
     implementation("org.jsoup:jsoup:1.17.2")
+
+    // QR code scanning and generation
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
 
     // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.0")
