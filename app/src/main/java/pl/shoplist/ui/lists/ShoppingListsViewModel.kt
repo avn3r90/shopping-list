@@ -52,6 +52,7 @@ data class ShoppingListsUiState(
     val totalItemsCount: Int = 0,
     val mineItemsCount: Int = 0,
     val otherAuthors: List<AuthorSummary> = emptyList(),
+    val onlineUserIds: Set<String> = emptySet(),
     val authorFilter: AuthorFilter = AuthorFilter.All,
     val itemSortMode: ItemSortMode = ItemSortMode.DEFAULT,
     val pendingMutationsCount: Int = 0,
@@ -127,10 +128,20 @@ class ShoppingListsViewModel(
     private val authorMetaFlow = combine(
         repository.observeMembers(),
         authorFilterFlow,
-        itemSortModeFlow
-    ) { members, filter, sortMode ->
-        Triple(members, filter, sortMode)
+        itemSortModeFlow,
+        webSocketSyncManager.onlineUserIds,
+        syncEngine.onlineUserIds
+    ) { members, filter, sortMode, wsOnline, syncOnline ->
+        AuthorMeta(members, filter, sortMode, wsOnline, syncOnline)
     }
+
+    private data class AuthorMeta(
+        val members: List<Member>,
+        val filter: AuthorFilter,
+        val sortMode: ItemSortMode,
+        val wsOnline: Set<String>,
+        val syncOnline: Set<String>
+    )
 
     val uiState: StateFlow<ShoppingListsUiState> = combine(
         listsFlow,
@@ -153,11 +164,19 @@ class ShoppingListsViewModel(
         val syncMeta = values[5] as Triple<SyncStatus, WsConnectionState, pl.shoplist.data.local.entity.SyncStateEntity?>
         @Suppress("UNCHECKED_CAST")
         val frequentNames = values[6] as List<String>
-        @Suppress("UNCHECKED_CAST")
-        val authorMeta = values[7] as Triple<List<Member>, AuthorFilter, ItemSortMode>
-        val members = authorMeta.first
-        val requestedFilter = authorMeta.second
-        val sortMode = authorMeta.third
+        val authorMeta = values[7] as AuthorMeta
+        val members = authorMeta.members
+        val requestedFilter = authorMeta.filter
+        val sortMode = authorMeta.sortMode
+        val onlineUsers = if (session.appMode == AppMode.SERVER) {
+            if (syncMeta.second == WsConnectionState.CONNECTED) {
+                authorMeta.wsOnline.ifEmpty { authorMeta.syncOnline }
+            } else {
+                authorMeta.syncOnline
+            }
+        } else {
+            emptySet()
+        }
         val otherAuthors = summarizeOtherAuthors(items, session.userId, members)
         val mineCount = items.count { it.updatedByUserId == session.userId }
         val effectiveFilter = when (requestedFilter) {
@@ -183,6 +202,7 @@ class ShoppingListsViewModel(
             totalItemsCount = items.size,
             mineItemsCount = mineCount,
             otherAuthors = otherAuthors,
+            onlineUserIds = onlineUsers,
             authorFilter = effectiveFilter,
             itemSortMode = sortMode,
             pendingMutationsCount = pendingCount,

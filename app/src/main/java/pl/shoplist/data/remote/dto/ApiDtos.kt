@@ -121,7 +121,9 @@ data class SyncResponse(
     val serverTime: String,
     val members: List<MemberDto> = emptyList(),
     val lists: List<ShoppingListDto> = emptyList(),
-    val items: List<ShoppingItemDto> = emptyList()
+    val items: List<ShoppingItemDto> = emptyList(),
+    @SerializedName("online_user_ids")
+    val onlineUserIds: List<String>? = null
 )
 
 data class MutationDto(
@@ -177,6 +179,8 @@ data class WsSyncAvailableMessage(
     val version: Long = 0L,
     @SerializedName("origin_device_ids")
     val originDeviceIds: List<String> = emptyList(),
+    @SerializedName("online_user_ids")
+    val onlineUserIds: List<String>? = null,
     @SerializedName("server_time")
     val serverTime: String? = null
 )

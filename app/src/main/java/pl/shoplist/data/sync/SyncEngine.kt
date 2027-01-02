@@ -74,6 +74,9 @@ class SyncEngine(
     )
     val status: StateFlow<SyncStatus> = _status.asStateFlow()
 
+    private val _onlineUserIds = MutableStateFlow<Set<String>>(emptySet())
+    val onlineUserIds: StateFlow<Set<String>> = _onlineUserIds.asStateFlow()
+
     fun observeSyncState(): Flow<SyncStateEntity?> = syncStateDao.observe()
 
     fun refreshStatusForMode() {
@@ -257,6 +260,9 @@ class SyncEngine(
 
         while (true) {
             val page = apiClientFactory.unwrap(api.getSync(since = since, limit = 500))
+            if (page.onlineUserIds != null) {
+                _onlineUserIds.value = page.onlineUserIds.toSet()
+            }
             db.withTransaction {
                 if (page.members.isNotEmpty()) {
                     memberDao.upsertAll(

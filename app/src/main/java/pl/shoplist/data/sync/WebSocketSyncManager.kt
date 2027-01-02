@@ -37,6 +37,9 @@ class WebSocketSyncManager(
     private val _connectionState = MutableStateFlow(WsConnectionState.DISCONNECTED)
     val connectionState: StateFlow<WsConnectionState> = _connectionState.asStateFlow()
 
+    private val _onlineUserIds = MutableStateFlow<Set<String>>(emptySet())
+    val onlineUserIds: StateFlow<Set<String>> = _onlineUserIds.asStateFlow()
+
     @Volatile
     private var isForeground = false
 
@@ -102,6 +105,9 @@ class WebSocketSyncManager(
                         gson.fromJson(text, WsSyncAvailableMessage::class.java)
                     }.getOrNull() ?: return
 
+                    if (msg.onlineUserIds != null) {
+                        _onlineUserIds.value = msg.onlineUserIds.toSet()
+                    }
                     if (msg.type == "sync_available") {
                         val myDev = sessionPreferences.state.value.deviceId
                         val onlyMine = msg.originDeviceIds.size == 1 && msg.originDeviceIds.first() == myDev
@@ -119,6 +125,7 @@ class WebSocketSyncManager(
                         activeSocket = null
                     }
                     _connectionState.value = WsConnectionState.DISCONNECTED
+                    _onlineUserIds.value = emptySet()
                     if (response?.code == 401) {
                         sessionPreferences.markTokenRevoked()
                         syncEngine.refreshStatusForMode()
@@ -132,6 +139,7 @@ class WebSocketSyncManager(
                         activeSocket = null
                     }
                     _connectionState.value = WsConnectionState.DISCONNECTED
+                    _onlineUserIds.value = emptySet()
                     if (isForeground) {
                         scheduleReconnect()
                     }
@@ -163,6 +171,7 @@ class WebSocketSyncManager(
         activeSocket?.close(1000, "client_paused")
         activeSocket = null
         _connectionState.value = WsConnectionState.DISCONNECTED
+        _onlineUserIds.value = emptySet()
         backoffSeconds = 1L
     }
 

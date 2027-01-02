@@ -57,6 +57,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -367,6 +368,7 @@ fun ShoppingListsScreen(
             ) {
                 AuthorFilterAndSortRow(
                     otherAuthors = state.otherAuthors,
+                    onlineUserIds = state.onlineUserIds,
                     mineCount = state.mineItemsCount,
                     currentUserId = state.session.userId,
                     activeFilter = state.authorFilter,
@@ -787,6 +789,7 @@ private fun ListSelectorRow(
 @Composable
 private fun AuthorFilterAndSortRow(
     otherAuthors: List<AuthorSummary>,
+    onlineUserIds: Set<String>,
     mineCount: Int,
     currentUserId: String,
     activeFilter: AuthorFilter,
@@ -879,12 +882,25 @@ private fun AuthorFilterAndSortRow(
                     }
                 },
                 label = {
-                    Text(
-                        text = "${author.displayName} (${author.totalCount})",
-                        style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "${author.displayName} (${author.totalCount})",
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (author.userId in onlineUserIds) {
+                            Icon(
+                                imageVector = Icons.Default.Star,
+                                contentDescription = "Aktualnie w aplikacji",
+                                tint = Color(0xFFFFC107),
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
                 }
             )
         }
@@ -902,10 +918,23 @@ private fun AuthorFilterAndSortRow(
                         )
                     },
                     label = {
-                        Text(
-                            text = "Moje ($mineCount)",
-                            style = MaterialTheme.typography.labelLarge
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "Moje ($mineCount)",
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                            if (currentUserId in onlineUserIds) {
+                                Icon(
+                                    imageVector = Icons.Default.Star,
+                                    contentDescription = "Aktualnie w aplikacji",
+                                    tint = Color(0xFFFFC107),
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
                     }
                 )
             }
