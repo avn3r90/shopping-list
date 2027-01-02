@@ -200,11 +200,9 @@ fun RecipeSearchScreen(
                 items(visibleSites) { site ->
                     val siteColor = siteAccentColor(site)
                     FilterChip(
-                        selected = state.filterSite == site || visibleSites.size == 1,
+                        selected = state.filterSite == site,
                         onClick = {
-                            if (visibleSites.size > 1) {
-                                viewModel.onFilterSiteChange(site)
-                            }
+                            viewModel.onFilterSiteChange(site)
                         },
                         label = { Text(site.displayName) },
                         colors = FilterChipDefaults.filterChipColors(
@@ -275,7 +273,7 @@ fun RecipeSearchScreen(
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "Najpierw podejrzysz przepis i przygotowanie, a potem wybierzesz składniki na listę zakupów.",
+                                text = "Wpisz nazwę potrawy albo kliknij wybrany serwis powyżej, aby zobaczyć najnowsze przepisy.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

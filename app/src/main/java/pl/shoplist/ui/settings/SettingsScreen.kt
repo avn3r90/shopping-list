@@ -1,9 +1,15 @@
 package pl.shoplist.ui.settings
 
 import android.content.Intent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +28,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhoneAndroid
@@ -55,9 +63,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -123,6 +133,10 @@ fun SettingsScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var showChangelog by remember { mutableStateOf(false) }
+    var expandedSection by rememberSaveable { mutableStateOf<String?>(null) }
+    fun toggleSection(key: String) {
+        expandedSection = if (expandedSection == key) null else key
+    }
     var linkHandlingEnabled by remember {
         mutableStateOf(LinkHandlingHelper.isLinkHandlingEnabled(context))
     }
@@ -164,36 +178,25 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // 1. Tryb pracy i serwer — zawsze na samej górze
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            CollapsibleSettingsCard(
+                icon = if (state.session.appMode == AppMode.SERVER) {
+                    Icons.Default.CloudSync
+                } else {
+                    Icons.Default.PhoneAndroid
+                },
+                title = if (state.session.appMode == AppMode.SERVER) {
+                    "Tryb pracy: Własny serwer"
+                } else {
+                    "Tryb pracy: Lokalny (bez serwera)"
+                },
+                subtitle = if (state.session.appMode == AppMode.SERVER) {
+                    "${state.session.displayName} • v${state.lastSyncedVersion}"
+                } else {
+                    "Dane zapisywane wyłącznie lokalnie"
+                },
+                expanded = expandedSection == "server",
+                onToggle = { toggleSection("server") }
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = if (state.session.appMode == AppMode.SERVER) {
-                                Icons.Default.CloudSync
-                            } else {
-                                Icons.Default.PhoneAndroid
-                            },
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = if (state.session.appMode == AppMode.SERVER) {
-                                "Tryb pracy: Własny serwer"
-                            } else {
-                                "Tryb pracy: Lokalny (bez serwera)"
-                            },
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                    }
 
                     if (state.session.appMode == AppMode.LOCAL_ONLY) {
                         Text(
@@ -284,32 +287,16 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Uruchom kreator startowy ponownie")
                     }
-                }
             }
 
             // 2. Motyw kolorystyczny
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            CollapsibleSettingsCard(
+                icon = Icons.Default.Palette,
+                title = "Motyw i rozmiar tekstu",
+                subtitle = "${state.session.appTheme.label} • ${state.session.fontSizePt} pt",
+                expanded = expandedSection == "theme",
+                onToggle = { toggleSection("theme") }
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Palette,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "Motyw kolorystyczny",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                    }
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(AppTheme.entries) { theme ->
                             FilterChip(
@@ -363,32 +350,16 @@ fun SettingsScreen(
                         previewSp = state.session.quantityFontSizePt,
                         onValueChange = onSetQuantityFontSizePt
                     )
-                }
             }
 
             // 3. Powiadomienia i FCM
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            CollapsibleSettingsCard(
+                icon = Icons.Default.Notifications,
+                title = "Powiadomienia i FCM",
+                subtitle = "${state.session.notificationMode.label} • ${state.session.notificationSound.label}",
+                expanded = expandedSection == "notifications",
+                onToggle = { toggleSection("notifications") }
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Notifications,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "Powiadomienia i FCM",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                    }
 
                     Text(
                         text = "Tryb powiadomień i sygnałów listy",
@@ -444,32 +415,25 @@ fun SettingsScreen(
                     ) {
                         Text("Wyślij testowe powiadomienie")
                     }
-                }
             }
 
             // 4. Aktualizacje aplikacji (GitHub)
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            val pendingVerCard = state.session.availableUpdateVersion
+            val pendingUrlCard = state.session.availableUpdateUrl
+            val hasUpdateCard = !pendingVerCard.isNullOrBlank() &&
+                !pendingUrlCard.isNullOrBlank() &&
+                GitHubReleaseParser.isNewerVersion(pendingVerCard, BuildConfig.VERSION_NAME)
+            CollapsibleSettingsCard(
+                icon = Icons.Default.SystemUpdate,
+                title = "Aktualizacje aplikacji",
+                subtitle = if (hasUpdateCard) {
+                    "Dostępna nowa wersja v$pendingVerCard"
+                } else {
+                    "v${BuildConfig.VERSION_NAME} • ${if (state.session.autoUpdateCheckEnabled) "Auto co 4h" else "Ręcznie"}"
+                },
+                expanded = expandedSection == "updates",
+                onToggle = { toggleSection("updates") }
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.SystemUpdate,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "Aktualizacje aplikacji",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -582,32 +546,16 @@ fun SettingsScreen(
                             Text("Sprawdź aktualizacje teraz")
                         }
                     }
-                }
             }
 
             // 5. Kolejność w sklepie
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            CollapsibleSettingsCard(
+                icon = Icons.Default.Route,
+                title = "Kolejność w sklepie",
+                subtitle = if (state.session.smartStoreSortEnabled) "Włączone" else "Wyłączone",
+                expanded = expandedSection == "route",
+                onToggle = { toggleSection("route") }
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Route,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "Kolejność w sklepie",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -647,32 +595,16 @@ fun SettingsScreen(
                             }
                         )
                     }
-                }
             }
 
             // 6. Źródła przepisów
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            CollapsibleSettingsCard(
+                icon = Icons.AutoMirrored.Filled.MenuBook,
+                title = "Źródła przepisów",
+                subtitle = "${state.session.enabledRecipeSites.size} z ${RecipeSite.entries.size} aktywne",
+                expanded = expandedSection == "recipes",
+                onToggle = { toggleSection("recipes") }
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.MenuBook,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "Źródła przepisów",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                    }
 
                     Text(
                         text = "Wybierz serwisy używane w wyszukiwarce przepisów (co najmniej 1 aktywny).",
@@ -706,7 +638,6 @@ fun SettingsScreen(
                             )
                         }
                     }
-                }
             }
 
             OutlinedButton(
@@ -845,6 +776,70 @@ fun SettingsScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun CollapsibleSettingsCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onToggle)
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    if (!expanded && subtitle.isNotBlank()) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = if (expanded) "Zwiń" else "Rozwiń",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    content = content
+                )
+            }
+        }
     }
 }
 

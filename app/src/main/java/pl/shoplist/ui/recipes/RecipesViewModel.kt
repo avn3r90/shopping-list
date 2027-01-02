@@ -107,13 +107,18 @@ class RecipesViewModel(
         val trimmed = value.trim()
         searchJob?.cancel()
         if (trimmed.isEmpty()) {
-            _uiState.update {
-                it.copy(
-                    isSearching = false,
-                    hasSearched = false,
-                    searchResults = emptyList(),
-                    searchError = null
-                )
+            val activeSite = _uiState.value.filterSite
+            if (activeSite != null) {
+                launchLatestBySite(activeSite)
+            } else {
+                _uiState.update {
+                    it.copy(
+                        isSearching = false,
+                        hasSearched = false,
+                        searchResults = emptyList(),
+                        searchError = null
+                    )
+                }
             }
             return
         }
@@ -125,9 +130,20 @@ class RecipesViewModel(
     fun onFilterSiteChange(site: RecipeSite?) {
         _uiState.update { it.copy(filterSite = site) }
         val trimmed = _uiState.value.searchQuery.trim()
+        searchJob?.cancel()
         if (trimmed.isNotEmpty()) {
-            searchJob?.cancel()
             launchSearch(query = trimmed, debounceMillis = 0L)
+        } else if (site != null) {
+            launchLatestBySite(site)
+        } else {
+            _uiState.update {
+                it.copy(
+                    isSearching = false,
+                    hasSearched = false,
+                    searchResults = emptyList(),
+                    searchError = null
+                )
+            }
         }
     }
 
@@ -143,6 +159,33 @@ class RecipesViewModel(
         }
         searchJob?.cancel()
         launchSearch(query = q, debounceMillis = 0L)
+    }
+
+    private fun launchLatestBySite(site: RecipeSite) {
+        searchJob = viewModelScope.launch {
+            _uiState.update { it.copy(isSearching = true, searchError = null) }
+            try {
+                val results = recipeRepository.fetchLatestRecipes(site)
+                _uiState.update {
+                    it.copy(
+                        isSearching = false,
+                        hasSearched = true,
+                        searchResults = results,
+                        searchError = if (results.isEmpty()) "Brak najnowszych przepisów dla ${site.displayName}" else null
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isSearching = false,
+                        hasSearched = true,
+                        searchError = e.localizedMessage ?: "Błąd pobierania najnowszych przepisów"
+                    )
+                }
+            }
+        }
     }
 
     private fun launchSearch(query: String, debounceMillis: Long) {

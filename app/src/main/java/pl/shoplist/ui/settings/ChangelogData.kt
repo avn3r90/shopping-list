@@ -8,6 +8,11 @@ data class ChangelogEntry(
 object AppChangelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            version = "v0.2.17",
+            notes = "• Zwijane kategorie w Ustawieniach — kliknij wybraną sekcję, aby ją rozwinąć.\n" +
+                "• Kliknięcie wybranego serwisu w wyszukiwarce przepisów (np. AniaGotuje) od razu pokazuje najnowsze przepisy."
+        ),
+        ChangelogEntry(
             version = "v0.2.16",
             notes = "• Klikalne linki zaproszeń z opcjonalnym zaszyciem adresu serwera oraz przycisk szybkiego udostępniania.\n" +
                 "• Podpowiedź i przejście do ustawień obsługi łączy w Androidzie przy trybie własnego serwera.\n" +

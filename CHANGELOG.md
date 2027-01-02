@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.17
+- Zwijane kategorie w Ustawieniach (akordeon z krótkim podsumowaniem w nagłówku) dla większej przejrzystości ekranu.
+- Przeglądanie najnowszych przepisów po kliknięciu wybranego źródła (`AniaGotuje`, `Jadłonomia`, `Kwestia Smaku`, `Rozkoszny`) przy pustym polu wyszukiwania.
+
 ## v0.2.16
 - Obsługa klikalnych linków zaproszeń (`https://<serwer>/invite?token=...`, `http://.../invite?token=...`, `shoplist://invite?...`) oraz zaszywanie adresu serwera w zaproszeniu (opcja w oknie tworzenia zaproszenia + przycisk „Wyślij”).
 - Prowadzenie użytkownika do ustawień Androida („Otwieraj obsługiwane linki”) podczas konfiguracji własnej instancji serwera (self-hosted) oraz skrót w Ustawieniach.

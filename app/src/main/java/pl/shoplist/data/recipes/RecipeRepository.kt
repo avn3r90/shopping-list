@@ -116,6 +116,31 @@ class RecipeRepository(
         }
     }
 
+    suspend fun fetchLatestRecipes(site: RecipeSite): List<RecipeSearchResult> = withContext(Dispatchers.IO) {
+        when (site) {
+            RecipeSite.ANIA_GOTUJE -> {
+                val html = fetchPublicText("https://aniagotuje.pl/")
+                RecipeHtmlParser.parseAniaGotujeSearch(html)
+            }
+            RecipeSite.JADLONOMIA -> {
+                val json = fetchPublicText(
+                    "https://jadlonomia.com/wp-json/wp/v2/posts?per_page=15&_embed=wp:featuredmedia&_fields=id,link,title,_links,_embedded"
+                )
+                RecipeHtmlParser.parseJadlonomiaWpJsonSearch(json)
+            }
+            RecipeSite.KWESTIA_SMAKU -> {
+                val html = fetchPublicText("https://www.kwestiasmaku.com/przepisy")
+                RecipeHtmlParser.parseKwestiaSmakuSearch(html)
+            }
+            RecipeSite.ROZKOSZNY -> {
+                val json = fetchPublicText(
+                    "https://www.rozkoszny.pl/wp-json/wp/v2/posts?categories=41,128,28,70,79,181,1388&per_page=15&_embed=wp:featuredmedia&_fields=id,link,title,_links,_embedded"
+                )
+                RecipeHtmlParser.parseRozkosznyWpJsonSearch(json)
+            }
+        }
+    }
+
     suspend fun loadRecipeDetail(rawUrl: String): RecipeDetail = withContext(Dispatchers.IO) {
         val (validatedUrl, site) = RecipeUrlValidator.validate(rawUrl)
             ?: throw IllegalArgumentException(
