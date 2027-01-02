@@ -52,7 +52,7 @@ data class ShoppingListsUiState(
     val totalItemsCount: Int = 0,
     val mineItemsCount: Int = 0,
     val otherAuthors: List<AuthorSummary> = emptyList(),
-    val onlineUserIds: Set<String> = emptySet(),
+    val onlineOtherNames: List<String> = emptyList(),
     val authorFilter: AuthorFilter = AuthorFilter.All,
     val itemSortMode: ItemSortMode = ItemSortMode.DEFAULT,
     val pendingMutationsCount: Int = 0,
@@ -177,6 +177,18 @@ class ShoppingListsViewModel(
         } else {
             emptySet()
         }
+        val onlineOtherNames = if (session.appMode == AppMode.SERVER && onlineUsers.isNotEmpty()) {
+            val memberNames = members.associate { it.id to it.displayName.trim() }
+            onlineUsers
+                .asSequence()
+                .filter { it != session.userId }
+                .map { uid -> memberNames[uid]?.takeIf { it.isNotEmpty() } ?: "Domownik" }
+                .distinct()
+                .sorted()
+                .toList()
+        } else {
+            emptyList()
+        }
         val otherAuthors = summarizeOtherAuthors(items, session.userId, members)
         val mineCount = items.count { it.updatedByUserId == session.userId }
         val effectiveFilter = when (requestedFilter) {
@@ -202,7 +214,7 @@ class ShoppingListsViewModel(
             totalItemsCount = items.size,
             mineItemsCount = mineCount,
             otherAuthors = otherAuthors,
-            onlineUserIds = onlineUsers,
+            onlineOtherNames = onlineOtherNames,
             authorFilter = effectiveFilter,
             itemSortMode = sortMode,
             pendingMutationsCount = pendingCount,

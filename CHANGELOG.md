@@ -1,7 +1,7 @@
 # Changelog
 
 ## v0.2.19
-- Dodano gwiazdkę obecności przy nickach na pasku filtrowania autorów dla osób aktualnie aktywnych w aplikacji (na podstawie obecności WebSocket / sync serwera).
+- Wyświetlanie w pasku statusu „Na żywo • online: <imiona>” dla domowników aktualnie aktywnych w aplikacji (na podstawie obecności WebSocket / sync serwera).
 
 ## v0.2.18
 - Zastąpiono kółko z inicjałem czytelną pigułką z imieniem autora przy produktach (wyświetlaną również dla Twoich własnych pozycji w trybie serwera).

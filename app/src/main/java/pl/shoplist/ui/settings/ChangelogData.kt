@@ -9,7 +9,7 @@ object AppChangelog {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
             version = "v0.2.19",
-            notes = "• Gwiazdka przy nicku na pasku filtrowania dla domowników aktualnie obecnych w aplikacji."
+            notes = "• W pasku statusu przy „Na żywo” pokazywane są imiona domowników aktualnie obecnych w aplikacji."
         ),
         ChangelogEntry(
             version = "v0.2.18",
